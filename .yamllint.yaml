@@ -1,0 +1,17 @@
+extends: default
+
+rules:
+  # Compose files and workflows need no "---"
+  document-start: disable
+  # Long image references with digest and healthcheck commands
+  line-length: disable
+  # "on:" in workflows
+  truthy:
+    check-keys: false
+  # Commented-out options are often indented differently from the content
+  comments-indentation: disable
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    spaces: 2
+    indent-sequences: whatever

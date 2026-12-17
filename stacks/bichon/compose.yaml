@@ -1,0 +1,30 @@
+# docker-int: mail archive.
+name: bichon
+
+services:
+  bichon:
+    image: rustmailer/bichon:2.4.8
+    container_name: bichon
+    volumes:
+      - ${DATA_ROOT:?}/bichon/data:/data
+    environment:
+      BICHON_ROOT_DIR: /data
+      BICHON_LOG_LEVEL: info
+      BICHON_ENCRYPT_PASSWORD: ${BICHON_ENCRYPT_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:15630/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.bichon.rule: Host(`bichon.${DOMAIN:?}`)
+      traefik.http.services.bichon.loadbalancer.server.port: "15630"
+
+networks:
+  proxy:
+    external: true

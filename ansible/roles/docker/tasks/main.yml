@@ -1,0 +1,46 @@
+- name: Docker repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/debian
+    suites: "{{ ansible_facts.distribution_release }}"
+    components: stable
+    architectures: amd64
+    signed_by: https://download.docker.com/linux/debian/gpg
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+      # For the modules from community.docker
+      - python3-requests
+    state: present
+    update_cache: true
+
+- name: Configuration /etc/docker/daemon.json
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  notify: Restart Docker
+
+# Takes effect after the next login
+- name: "Groups docker and video for {{ docker_user }}"
+  ansible.builtin.user:
+    name: "{{ docker_user }}"
+    groups: [docker, video]
+    append: true
+
+- name: Docker is running
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Network proxy for Traefik
+  community.docker.docker_network:
+    name: proxy

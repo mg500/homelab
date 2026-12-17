@@ -1,0 +1,164 @@
+# docker-ext: reverse proxy for the services here and everything public (entrypoint public with CrowdSec).
+# Entrypoints, DNS and login: docs/updates-and-deploy.md#reverse-proxy-with-traefik
+name: traefik
+
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: traefik-socket-proxy
+    environment:
+      # Traefik only needs read access to containers and events
+      CONTAINERS: 1
+      EVENTS: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  traefik:
+    image: traefik:v3.8.1
+    container_name: traefik
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    command:
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+      - --log.level=INFO
+      - --accesslog=true
+      - --ping=true
+      - --api.dashboard=true
+
+      # Bouncer for CrowdSec (stack crowdsec), Traefik loads it from plugins.traefik.io at startup
+      - --experimental.plugins.crowdsec-bouncer.modulename=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+      - --experimental.plugins.crowdsec-bouncer.version=v1.8.4
+
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=proxy
+      - --providers.file.directory=/etc/traefik/dynamic
+
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+
+      - --entryPoints.websecure.address=:443
+      - --entryPoints.websecure.asDefault=true
+      - --entryPoints.websecure.http.middlewares=lan-only@file,security-headers@file
+      - --entryPoints.websecure.http.tls.certResolver=ipv64
+      - --entryPoints.websecure.http.tls.domains[0].main=${DOMAIN:?}
+      - --entryPoints.websecure.http.tls.domains[0].sans=*.${DOMAIN:?}
+      # Forward auth and callback from traefik-int: X-Forwarded-Host must reach Authentik
+      - --entryPoints.websecure.forwardedHeaders.trustedIPs=${INT_IP:?}
+
+      - --entryPoints.public.address=:8443
+      - --entryPoints.public.http.middlewares=crowdsec@file,security-headers@file
+      - --entryPoints.public.http.tls.certResolver=ipv64
+      - --entryPoints.public.http.tls.domains[0].main=${DOMAIN:?}
+      - --entryPoints.public.http.tls.domains[0].sans=*.${DOMAIN:?}
+
+      # Wildcard certificate via DNS challenge, no individual subdomains in the CT logs
+      - --certificatesResolvers.ipv64.acme.email=${ACME_EMAIL:?}
+      - --certificatesResolvers.ipv64.acme.storage=/letsencrypt/acme.json
+      - --certificatesResolvers.ipv64.acme.dnsChallenge.provider=ipv64
+      # For Immich's MyFRITZ host, there is no DNS API there
+      - --certificatesResolvers.myfritz.acme.email=${ACME_EMAIL:?}
+      - --certificatesResolvers.myfritz.acme.storage=/letsencrypt/acme.json
+      - --certificatesResolvers.myfritz.acme.httpChallenge.entryPoint=web
+    environment:
+      IPV64_API_KEY: ${IPV64_API_KEY:?}
+    ports:
+      - 80:80
+      - 443:443
+      - 8443:8443
+    volumes:
+      - ${DATA_ROOT:?}/traefik/letsencrypt:/letsencrypt
+    configs:
+      - source: dynamic
+        target: /etc/traefik/dynamic/dynamic.yaml
+    networks:
+      - proxy
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Inline instead of a file, so Compose fills in the variables and nothing has to sit next to the compose file
+configs:
+  dynamic:
+    content: |
+      http:
+        middlewares:
+          lan-only:
+            ipAllowList:
+              # 172.16.0.0/12: containers on the same host that go through Traefik
+              # (e.g. OIDC requests to auth.${DOMAIN}) arrive with an IP from the Docker networks.
+              # Nothing from the WAN reaches websecure, only public (without lan-only).
+              sourceRange: [127.0.0.1/32, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+          # Bans from CrowdSec (stack crowdsec), only on the entrypoint public
+          crowdsec:
+            plugin:
+              crowdsec-bouncer:
+                enabled: true
+                # Fetches the ban list periodically instead of asking per request
+                crowdsecMode: stream
+                crowdsecLapiScheme: http
+                crowdsecLapiHost: crowdsec:8080
+                crowdsecLapiKey: ${CROWDSEC_BOUNCER_KEY:?}
+                # If CrowdSec is unreachable, the services stay reachable anyway
+                updateMaxFailure: -1
+          security-headers:
+            headers:
+              stsSeconds: 31536000
+              contentTypeNosniff: true
+              referrerPolicy: strict-origin-when-cross-origin
+          # Login via Authentik (stack authentik) for services without a login of their own.
+          # Per service, an application with a proxy provider in Authentik
+          # "Forward auth (single application)", assigned to the embedded outpost.
+          authentik:
+            forwardAuth:
+              address: http://authentik-server:9000/outpost.goauthentik.io/auth/traefik
+              trustForwardHeader: true
+              authResponseHeaders:
+                - X-authentik-username
+                - X-authentik-groups
+                - X-authentik-entitlements
+                - X-authentik-email
+                - X-authentik-name
+                - X-authentik-uid
+
+        serversTransports:
+          # For backends with a self-signed certificate
+          insecure:
+            insecureSkipVerify: true
+
+        routers:
+          # Traefik has no login of its own, so Authentik also in LAN/VPN
+          traefik:
+            rule: Host(`traefik.${DOMAIN:?}`)
+            middlewares: [authentik]
+            service: api@internal
+
+networks:
+  proxy:
+    external: true
+  # Only between Traefik and the socket proxy, no internet access
+  socket:
+    internal: true

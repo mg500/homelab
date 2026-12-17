@@ -1,0 +1,225 @@
+# docker-int: reverse proxy for internal services and the NAS, LAN and VPN only.
+# Login via Authentik on docker-ext: docs/updates-and-deploy.md#login-via-authentik
+name: traefik-int
+
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: traefik-socket-proxy
+    environment:
+      # Traefik only needs read access to containers and events
+      CONTAINERS: 1
+      EVENTS: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  traefik:
+    image: traefik:v3.8.1
+    container_name: traefik
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    command:
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+      - --log.level=INFO
+      - --accesslog=true
+      - --ping=true
+      - --api.dashboard=true
+
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=proxy
+      - --providers.file.directory=/etc/traefik/dynamic
+
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+
+      - --entryPoints.websecure.address=:443
+      - --entryPoints.websecure.asDefault=true
+      - --entryPoints.websecure.http.middlewares=lan-only@file,security-headers@file
+      - --entryPoints.websecure.http.tls.certResolver=ipv64
+      - --entryPoints.websecure.http.tls.domains[0].main=${DOMAIN:?}
+      - --entryPoints.websecure.http.tls.domains[0].sans=*.${DOMAIN:?}
+
+      # Wildcard certificate via DNS challenge, separate from the one on docker-ext
+      - --certificatesResolvers.ipv64.acme.email=${ACME_EMAIL:?}
+      - --certificatesResolvers.ipv64.acme.storage=/letsencrypt/acme.json
+      - --certificatesResolvers.ipv64.acme.dnsChallenge.provider=ipv64
+    environment:
+      IPV64_API_KEY: ${IPV64_API_KEY:?}
+    ports:
+      - 80:80
+      - 443:443
+    # Authentik directly via docker-ext, independent of the VM's DNS
+    extra_hosts:
+      - auth.${DOMAIN:?}:${EXT_IP:?}
+      # Services on docker-int's host network (homeassistant)
+      - host.docker.internal:host-gateway
+    volumes:
+      - ${DATA_ROOT:?}/traefik/letsencrypt:/letsencrypt
+    configs:
+      - source: dynamic
+        target: /etc/traefik/dynamic/dynamic.yaml
+    networks:
+      - proxy
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Inline instead of a file, so Compose fills in the variables and nothing has to sit next to the compose file.
+# Ports of the NAS services: stacks/README.md
+configs:
+  dynamic:
+    content: |
+      http:
+        middlewares:
+          lan-only:
+            ipAllowList:
+              # 172.16.0.0/12: containers on the same host that go through Traefik
+              # (e.g. OIDC requests to auth.${DOMAIN}) arrive with an IP from the Docker networks.
+              # Nothing from the WAN reaches websecure, only public (without lan-only).
+              sourceRange: [127.0.0.1/32, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+          security-headers:
+            headers:
+              stsSeconds: 31536000
+              contentTypeNosniff: true
+              referrerPolicy: strict-origin-when-cross-origin
+          # Login via Authentik on docker-ext, same name as in the stack traefik.
+          # Per service, an application with a proxy provider in Authentik
+          # "Forward auth (single application)", assigned to the embedded outpost.
+          authentik:
+            forwardAuth:
+              address: https://auth.${DOMAIN:?}/outpost.goauthentik.io/auth/traefik
+              trustForwardHeader: true
+              authResponseHeaders:
+                - X-authentik-username
+                - X-authentik-groups
+                - X-authentik-entitlements
+                - X-authentik-email
+                - X-authentik-name
+                - X-authentik-uid
+
+        serversTransports:
+          # For backends with a self-signed certificate
+          insecure:
+            insecureSkipVerify: true
+          # Traefik on docker-ext, the wildcard certificate matches auth.${DOMAIN}
+          authentik:
+            serverName: auth.${DOMAIN:?}
+
+        routers:
+          # Callback after login for all subdomains to Authentik (like auth-outpost
+          # in the stack authentik), the host is preserved
+          auth-outpost:
+            rule: HostRegexp(`^.+\.${DOMAIN:?}$$`) && PathPrefix(`/outpost.goauthentik.io/`)
+            priority: 1000
+            service: authentik
+          # Traefik has no login of its own, so Authentik also in LAN/VPN
+          traefik:
+            rule: Host(`traefik-int.${DOMAIN:?}`)
+            middlewares: [authentik]
+            service: api@internal
+          dockhand:
+            rule: Host(`dockhand.${DOMAIN:?}`)
+            service: dockhand
+          infisical:
+            rule: Host(`infisical.${DOMAIN:?}`)
+            service: infisical
+          unifi:
+            rule: Host(`unifi.${DOMAIN:?}`)
+            service: unifi
+          uptime:
+            rule: Host(`uptime.${DOMAIN:?}`)
+            service: uptime
+          # Login via Beszel itself
+          beszel:
+            rule: Host(`beszel.${DOMAIN:?}`)
+            service: beszel
+          # Logs of all hosts, the agents run on docker-int and docker-ext
+          dozzle:
+            rule: Host(`dozzle.${DOMAIN:?}`)
+            service: dozzle
+          # Secondary DNS server (stack adguardhome-nas), login via AdGuard itself
+          adguard-nas:
+            rule: Host(`adguard-nas.${DOMAIN:?}`)
+            service: adguard-nas
+          # Surveillance Station, login via Surveillance Station itself
+          dscam:
+            rule: Host(`dscam.${DOMAIN:?}`)
+            service: dscam
+          # Home Assistant on the host network (stack homeassistant), login via HA itself
+          homeassistant:
+            rule: Host(`ha.${DOMAIN:?}`)
+            service: homeassistant
+          # Everything without its own router goes to Traefik in the cluster (ADR 0019)
+          k8s:
+            rule: HostRegexp(`^.+\.${DOMAIN:?}$$`)
+            priority: 1
+            service: k8s
+
+        services:
+          authentik:
+            loadBalancer:
+              serversTransport: authentik
+              servers: [{url: "https://${EXT_IP:?}"}]
+          dockhand:
+            loadBalancer:
+              servers: [{url: "http://${NAS_IP:?}:10000"}]
+          infisical:
+            loadBalancer:
+              servers: [{url: "http://${NAS_IP:?}:10006"}]
+          unifi:
+            loadBalancer:
+              serversTransport: insecure
+              servers: [{url: "https://${NAS_IP:?}:10007"}]
+          uptime:
+            loadBalancer:
+              servers: [{url: "http://${NAS_IP:?}:10002"}]
+          beszel:
+            loadBalancer:
+              servers: [{url: "http://${NAS_IP:?}:10004"}]
+          dozzle:
+            loadBalancer:
+              servers: [{url: "http://${NAS_IP:?}:10003"}]
+          adguard-nas:
+            loadBalancer:
+              servers: [{url: "http://${NAS_IP:?}:10005"}]
+          dscam:
+            loadBalancer:
+              serversTransport: insecure
+              servers: [{url: "https://${NAS_IP:?}:9901"}]
+          homeassistant:
+            loadBalancer:
+              servers: [{url: "http://host.docker.internal:8123"}]
+          k8s:
+            loadBalancer:
+              servers: [{url: "http://${K8S_IP:?}"}]
+
+networks:
+  proxy:
+    external: true
+  # Only between Traefik and the socket proxy, no internet access
+  socket:
+    internal: true

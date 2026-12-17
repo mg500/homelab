@@ -1,0 +1,22 @@
+.venv
+
+# Local list of forbidden patterns (own domain), see scripts/check-forbidden.sh
+.forbidden-patterns
+
+# Host addresses, template: ansible/inventory.example.ini
+ansible/inventory.ini
+
+# OpenTofu: values, state and provider cache (the lock file belongs in the repo)
+tofu/terraform.tfvars
+tofu/.terraform/
+tofu/*.tfstate
+tofu/*.tfstate.*
+
+# Real values come from Infisical, only .env.example in the repo
+.env
+
+# Python
+__pycache__/
+
+# Local collections and caches of Ansible and ansible-lint
+.ansible/

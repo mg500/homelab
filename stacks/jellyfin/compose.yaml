@@ -1,0 +1,44 @@
+# docker-ext: movies and TV shows, public. iGPU (QuickSync), settings in docs/igpu-transcoding.md.
+name: jellyfin
+
+services:
+  jellyfin:
+    image: linuxserver/jellyfin:10.11.11
+    container_name: jellyfin
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Berlin
+      - JELLYFIN_PublishedServerUrl=https://stream.${DOMAIN:?}
+      # Intel OpenCL for tone mapping (HDR → SDR), missing from the image. Also brings the legacy runtime
+      # 24.35, the last one supporting Gen9 (HD 630)
+      - DOCKER_MODS=linuxserver/mods:jellyfin-opencl-intel
+    volumes:
+      - ${DATA_ROOT:?}/jellyfin/config:/config
+      - ${MEDIA_ROOT:?}/video/Filme:/data/movies:ro
+      - ${MEDIA_ROOT:?}/video/Serien:/data/series:ro
+      - ${MEDIA_ROOT:?}/video/Trash/int_SF2/Videos:/data/trash:ro
+      - ${MEDIA_ROOT:?}/music:/data/music:ro
+    # The image adds the user to the render group itself
+    devices:
+      - /dev/dri:/dev/dri
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8096/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.stream.rule: Host(`stream.${DOMAIN:?}`)
+      # Public: additionally via the entrypoint public
+      traefik.http.routers.stream.entrypoints: websecure,public
+      traefik.http.services.stream.loadbalancer.server.port: "8096"
+
+networks:
+  proxy:
+    external: true

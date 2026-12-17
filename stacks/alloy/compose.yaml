@@ -1,0 +1,100 @@
+# docker-ext: ships the logs of all containers to Alloy on docker-int (stack prometheus, port 3500).
+name: alloy
+
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: alloy-socket-proxy
+    environment:
+      # Read-only: containers and networks for discovery, plus the logs
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      NETWORKS: 1
+      INFO: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  alloy:
+    image: grafana/alloy:v1.22.1
+    container_name: alloy
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    restart: unless-stopped
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    volumes:
+      # Remembers how far the logs have been read
+      - ${DATA_ROOT:?}/alloy/data:/var/lib/alloy/data
+    networks:
+      - default
+      - socket
+    healthcheck:
+      # The image has neither wget nor curl
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+configs:
+  # Same as in the stack prometheus except for host and url
+  alloy:
+    content: |
+      discovery.docker "containers" {
+        host = "tcp://socket-proxy:2375"
+      }
+
+      discovery.relabel "containers" {
+        targets = []
+
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(.*)"
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+          target_label  = "stack"
+        }
+      }
+
+      loki.source.docker "containers" {
+        host          = "tcp://socket-proxy:2375"
+        targets       = discovery.docker.containers.targets
+        labels        = {"host" = "docker-ext"}
+        relabel_rules = discovery.relabel.containers.rules
+        forward_to    = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://${DOCKER_INT_IP:?}:3500/loki/api/v1/push"
+        }
+      }
+
+networks:
+  # Only between Alloy and the socket proxy, no internet access
+  socket:
+    internal: true

@@ -1,0 +1,21 @@
+- name: Create swap file
+  ansible.builtin.command: fallocate -l {{ swap_size_mb }}M /swapfile
+  args:
+    creates: /swapfile
+  register: swap_created
+  notify: Enable swap
+
+# In check mode fallocate does not create the file, so there is nothing to check
+- name: Swap file permissions
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+  when: not (ansible_check_mode and swap_created.changed)
+
+- name: Swap in /etc/fstab
+  ansible.posix.mount:
+    src: /swapfile
+    path: none
+    fstype: swap
+    opts: sw
+    state: present

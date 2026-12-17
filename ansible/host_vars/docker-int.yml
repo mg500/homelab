@@ -1,0 +1,8 @@
+# VLAN 21, internal services
+
+# sabnzbd: downloads to video/Filme/sabnzbd and video/Serien, read/write
+nfs_shares:
+  - video
+
+# AdGuard Home (stack adguardhome) needs the host's port 53
+base_resolved_stub_listener: false

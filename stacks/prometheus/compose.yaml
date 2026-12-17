@@ -1,0 +1,267 @@
+# docker-int: metrics (Prometheus), logs (Loki via Alloy) and Grafana. Setup and dashboards: README.md
+name: prometheus
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # The disk on docker-int is small, whichever limit is reached first applies
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=2GB
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    volumes:
+      - ${DATA_ROOT:?}/prometheus/data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  loki:
+    image: grafana/loki:3.7.11
+    container_name: loki
+    restart: unless-stopped
+    command:
+      - -config.file=/etc/loki/config.yaml
+    configs:
+      - source: loki
+        target: /etc/loki/config.yaml
+    volumes:
+      - ${DATA_ROOT:?}/prometheus/loki:/loki
+    healthcheck:
+      # The image has no shell, Loki checks itself (/ready)
+      test: ["CMD", "/usr/bin/loki", "-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: alloy-socket-proxy
+    environment:
+      # Read-only: containers and networks for discovery, plus the logs
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      NETWORKS: 1
+      INFO: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  alloy:
+    image: grafana/alloy:v1.22.1
+    container_name: alloy
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    restart: unless-stopped
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    volumes:
+      # Remembers how far the logs have been read
+      - ${DATA_ROOT:?}/prometheus/alloy:/var/lib/alloy/data
+    ports:
+      # Logs from docker-ext (stack alloy), ingestion only, no login, reachable internally only
+      - 3500:3500
+    networks:
+      - default
+      - socket
+    healthcheck:
+      # The image has neither wget nor curl
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: grafana
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.${DOMAIN:?}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      TZ: Europe/Berlin
+    configs:
+      - source: grafana-datasources
+        target: /etc/grafana/provisioning/datasources/prometheus.yaml
+      - source: grafana-dashboards
+        target: /etc/grafana/provisioning/dashboards/repo.yaml
+    volumes:
+      - ${DATA_ROOT:?}/prometheus/grafana:/var/lib/grafana
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.grafana.rule: Host(`grafana.${DOMAIN:?}`)
+      traefik.http.services.grafana.loadbalancer.server.port: "3000"
+
+configs:
+  prometheus:
+    content: |
+      global:
+        scrape_interval: 30s
+      scrape_configs:
+        - job_name: crowdsec
+          static_configs:
+            # instance: the CrowdSec dashboards filter by it
+            - targets: ["${EXT_IP:?}:6060"]
+              labels:
+                instance: docker-ext
+  loki:
+    content: |
+      auth_enabled: false
+      server:
+        http_listen_port: 3100
+        log_level: warn
+      common:
+        instance_addr: 127.0.0.1
+        path_prefix: /loki
+        replication_factor: 1
+        ring:
+          kvstore:
+            store: inmemory
+        storage:
+          filesystem:
+            chunks_directory: /loki/chunks
+            rules_directory: /loki/rules
+      schema_config:
+        configs:
+          # Do not change, otherwise existing logs become unreadable
+          - from: 2024-04-01
+            store: tsdb
+            object_store: filesystem
+            schema: v13
+            index:
+              prefix: index_
+              period: 24h
+      limits_config:
+        # Loki can only delete by age, not by size
+        retention_period: 14d
+        volume_enabled: true
+      compactor:
+        working_directory: /loki/compactor
+        retention_enabled: true
+        delete_request_store: filesystem
+      analytics:
+        reporting_enabled: false
+  # Same as in the stack alloy except for host, url and the ingestion from docker-ext
+  alloy:
+    content: |
+      discovery.docker "containers" {
+        host = "tcp://socket-proxy:2375"
+      }
+
+      discovery.relabel "containers" {
+        targets = []
+
+        rule {
+          source_labels = ["__meta_docker_container_name"]
+          regex         = "/(.*)"
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+          target_label  = "stack"
+        }
+      }
+
+      loki.source.docker "containers" {
+        host          = "tcp://socket-proxy:2375"
+        targets       = discovery.docker.containers.targets
+        labels        = {"host" = "docker-int"}
+        relabel_rules = discovery.relabel.containers.rules
+        forward_to    = [loki.write.default.receiver]
+      }
+
+      // Logs from docker-ext, the Alloy there sets the labels
+      loki.source.api "remote" {
+        http {
+          listen_address = "0.0.0.0"
+          listen_port    = 3500
+        }
+        use_incoming_timestamp = true
+        forward_to             = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
+  grafana-datasources:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          uid: prometheus
+          access: proxy
+          url: http://prometheus:9090
+          isDefault: true
+        - name: Loki
+          type: loki
+          uid: loki
+          access: proxy
+          url: http://loki:3100
+  grafana-dashboards:
+    content: |
+      apiVersion: 1
+      providers:
+        - name: repo
+          type: file
+          allowUiUpdates: false
+          updateIntervalSeconds: 60
+          options:
+            path: /var/lib/grafana-dashboards
+            foldersFromFilesStructure: true
+
+networks:
+  proxy:
+    external: true
+  # Only between Alloy and the socket proxy, no internet access
+  socket:
+    internal: true

@@ -1,0 +1,242 @@
+---
+# https://gethomepage.dev/configs/services/
+# Own services with a status dot (siteMonitor or ping), external links without.
+# If the Docker host, Traefik or AdGuard fails: status page of
+# Uptime Kuma on the NAS, http://{{HOMEPAGE_VAR_LAN}}.10.100:10002
+# ============================== Apps ==============================
+
+- Photos & places:
+    - Immich:
+        icon: immich.png
+        href: https://immi.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://immi.{{HOMEPAGE_VAR_DOMAIN}}
+    - Immich (MyFritz):
+        icon: immich.png
+        href: https://{{HOMEPAGE_VAR_MYFRITZ}}
+        description: Fallback without own domain
+    - Dawarich:
+        icon: dawarich.png
+        href: https://gps.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://gps.{{HOMEPAGE_VAR_DOMAIN}}
+    - Immich-Dev:
+        icon: immich.png
+        href: https://immi-dev.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://immi-dev.{{HOMEPAGE_VAR_DOMAIN}}
+    - pgAdmin:
+        icon: pgadmin.png
+        href: https://pgadmin.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://pgadmin.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Database of Immich-Dev
+
+- Media:
+    - Jellyfin:
+        icon: jellyfin.png
+        href: https://stream.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://stream.{{HOMEPAGE_VAR_DOMAIN}}
+    - Sabnzbd:
+        icon: sabnzbd.png
+        href: https://sabnzbd.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://sabnzbd.{{HOMEPAGE_VAR_DOMAIN}}
+    - Kennste:
+        icon: spotify.png
+        href: https://spotify.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://spotify.{{HOMEPAGE_VAR_DOMAIN}}
+
+- Documents:
+    - Nextcloud:
+        icon: nextcloud.png
+        href: https://next.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://next.{{HOMEPAGE_VAR_DOMAIN}}
+    - Paperless:
+        icon: paperless-ngx.png
+        href: https://paperless.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://paperless.{{HOMEPAGE_VAR_DOMAIN}}
+    - Bentopdf:
+        icon: bentopdf.png
+        href: https://pdf.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://pdf.{{HOMEPAGE_VAR_DOMAIN}}
+    - Bichon:
+        icon: mdi-email-search-outline
+        href: https://bichon.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://bichon.{{HOMEPAGE_VAR_DOMAIN}}
+    - Docmost-Del:
+        icon: docmost.png
+        href: https://docmost.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://docmost.{{HOMEPAGE_VAR_DOMAIN}}
+    - Wiki-Del:
+        icon: wikijs.png
+        href: https://wiki.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://wiki.{{HOMEPAGE_VAR_DOMAIN}}
+
+- Tools:
+    - n8n:
+        icon: n8n.png
+        href: https://n8n.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://n8n.{{HOMEPAGE_VAR_DOMAIN}}
+    - Forgejo:
+        icon: forgejo.png
+        href: https://git.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://git.{{HOMEPAGE_VAR_DOMAIN}}
+    - VS Code:
+        icon: code.png
+        href: https://code.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://code.{{HOMEPAGE_VAR_DOMAIN}}
+    - CyberChef:
+        icon: cyberchef.png
+        href: https://cyberchef.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://cyberchef.{{HOMEPAGE_VAR_DOMAIN}}
+
+# ============================== Admin ==============================
+
+- Deploy:
+    - Dockhand:
+        icon: dockhand.png
+        href: https://dockhand.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://dockhand.{{HOMEPAGE_VAR_DOMAIN}}
+        description: NAS, manages both hosts
+    - ArgoCD:
+        icon: argo-cd.png
+        href: https://argocd.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://argocd.{{HOMEPAGE_VAR_DOMAIN}}
+        description: k8s-int
+    - GitHub:
+        icon: github.png
+        href: https://github.com/mg500/homelab
+    - Infisical:
+        icon: infisical.png
+        href: https://infisical.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://infisical.{{HOMEPAGE_VAR_DOMAIN}}
+    - Traefik:
+        icon: traefik.png
+        href: https://traefik.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://traefik.{{HOMEPAGE_VAR_DOMAIN}}
+        description: docker-ext
+    - Traefik internal:
+        icon: traefik.png
+        href: https://traefik-int.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://traefik-int.{{HOMEPAGE_VAR_DOMAIN}}
+        description: docker-int
+
+- Access:
+    - CrowdSec:
+        icon: crowdsec.svg
+        href: https://app.crowdsec.net
+        widget:
+          type: crowdsec
+          url: http://crowdsec:8080
+          username: homepage
+          password: "{{HOMEPAGE_VAR_CROWDSEC_PASSWORD}}"
+    - Tailscale:
+        icon: tailscale.png
+        href: https://login.tailscale.com/admin/machines
+        description: Remote access, subnet router on docker-int
+    - Authentik:
+        icon: authentik.png
+        href: https://auth.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://auth.{{HOMEPAGE_VAR_DOMAIN}}
+        # Both on docker-ext on the network proxy
+        widget:
+          type: authentik
+          url: http://authentik-server:9000
+          key: "{{HOMEPAGE_VAR_AUTHENTIK_TOKEN}}"
+
+- Monitoring:
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: https://uptime.{{HOMEPAGE_VAR_DOMAIN}}
+        description: NAS, direct http://{{HOMEPAGE_VAR_LAN}}.10.100:10002
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN}}.10.100:10002
+    - Beszel:
+        icon: beszel.png
+        href: https://beszel.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://beszel.{{HOMEPAGE_VAR_DOMAIN}}
+    - Dozzle:
+        icon: dozzle.png
+        href: https://dozzle.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://dozzle.{{HOMEPAGE_VAR_DOMAIN}}
+        description: NAS, logs of all hosts
+    - Grafana:
+        icon: grafana.png
+        href: https://grafana.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://grafana.{{HOMEPAGE_VAR_DOMAIN}}
+        description: CrowdSec metrics, logs of the Docker hosts
+    - ntfy:
+        icon: ntfy.png
+        href: https://ntfy.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://ntfy.{{HOMEPAGE_VAR_DOMAIN}}
+
+- Backup:
+    - Proxmox Backup Server:
+        icon: proxmox.png
+        href: https://{{HOMEPAGE_VAR_LAN}}.10.101:8007
+        description: VMs, datastore on the NAS
+    - Hyper Backup:
+        icon: synology.png
+        href: https://{{HOMEPAGE_VAR_LAN}}.10.100:5001/?launchApp=SYNO.SDS.Backup.Application
+        description: NAS backups (DSM)
+
+# ======================== Network & devices ========================
+
+- Network:
+    - Fortigate:
+        icon: fortinet.png
+        href: https://{{HOMEPAGE_VAR_LAN}}.10.250
+        ping: "{{HOMEPAGE_VAR_LAN}}.10.250"
+    - UniFi:
+        icon: ubiquiti-unifi.png
+        href: https://unifi.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://unifi.{{HOMEPAGE_VAR_DOMAIN}}
+    - AdGuard:
+        icon: adguard-home.png
+        href: https://adguard.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://adguard.{{HOMEPAGE_VAR_DOMAIN}}
+    - AdGuard NAS:
+        icon: adguard-home.png
+        href: https://adguard-nas.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://adguard-nas.{{HOMEPAGE_VAR_DOMAIN}}
+    - Fritzbox FD:
+        icon: fritzbox.png
+        href: http://{{HOMEPAGE_VAR_LAN}}.9.250
+        ping: "{{HOMEPAGE_VAR_LAN}}.9.250"
+    - Fritzbox GH:
+        icon: fritzbox.png
+        href: http://{{HOMEPAGE_VAR_FRITZBOX_GH}}
+        ping: "{{HOMEPAGE_VAR_FRITZBOX_GH}}"
+
+- Server:
+    - Synology:
+        icon: synology.png
+        href: https://{{HOMEPAGE_VAR_LAN}}.10.100:5001
+        ping: "{{HOMEPAGE_VAR_LAN}}.10.100"
+    - Proxmox Esprimo:
+        icon: proxmox.png
+        href: https://{{HOMEPAGE_VAR_LAN}}.10.101:8006
+        ping: "{{HOMEPAGE_VAR_LAN}}.10.101"
+    - docker-ext:
+        icon: docker.png
+        description: VM 111, public services
+        ping: "{{HOMEPAGE_VAR_LAN}}.20.100"
+    - docker-int:
+        icon: docker.png
+        description: VM 110, LAN and Tailscale only
+        ping: "{{HOMEPAGE_VAR_LAN}}.21.100"
+
+- Home:
+    - Home Assistant:
+        icon: home-assistant.png
+        href: https://ha.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://ha.{{HOMEPAGE_VAR_DOMAIN}}
+        description: docker-int, Shellys
+    - Kyocera:
+        icon: mdi-printer
+        href: https://{{HOMEPAGE_VAR_LAN}}.10.110
+        ping: "{{HOMEPAGE_VAR_LAN}}.10.110"
+    - Gigaset Go Box 100:
+        icon: gigaset.png
+        href: http://{{HOMEPAGE_VAR_LAN}}.10.109
+        ping: "{{HOMEPAGE_VAR_LAN}}.10.109"
+    - Surveillance Station:
+        icon: synology-surveillance-station.png
+        href: https://dscam.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: https://dscam.{{HOMEPAGE_VAR_DOMAIN}}
+        description: NAS, LAN and Tailscale only

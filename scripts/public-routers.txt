@@ -1,0 +1,14 @@
+# Traefik routers allowed to use the entrypoint "public" (reachable from the internet).
+# scripts/validate-compose.sh fails if any other router sets "public".
+# One router per line, comments with #.
+
+auth            # authentik: Login
+auth-outpost    # authentik: callback for ForwardAuth
+dash-public     # homepage, only with login via Authentik
+gps             # dawarich
+stream          # jellyfin
+ntfy-public     # ntfy
+immi            # immich
+immi-myfritz    # immich, fallback via MyFritz
+spotify         # kennste
+next            # nextcloud

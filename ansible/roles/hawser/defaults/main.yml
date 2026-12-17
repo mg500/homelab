@@ -1,0 +1,9 @@
+# Edge token from Dockhand (Environments → <host>), one per host. Not in the repo:
+# pass it on the first run with -e hawser_token=… --limit <host>. Without a token, an
+# existing .env stays unchanged and only the compose file is updated.
+hawser_token: ""
+# IP of the NAS running Dockhand (inventory)
+hawser_nas_ip: "{{ nas_ip }}"
+# Name of the agent in Dockhand
+hawser_agent_name: "{{ inventory_hostname }}"
+hawser_dir: "{{ data_root }}/hawser"

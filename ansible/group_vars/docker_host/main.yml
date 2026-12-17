@@ -1,0 +1,26 @@
+# User the stacks run as (UID 1000, matching the containers' PUID/PGID)
+docker_user: "{{ ansible_user }}"
+
+# DATA_ROOT on its own data disk (scsi1 from Tofu), backed up by PBS.
+# SCRATCH_ROOT: temporary data without backup (incomplete downloads, caches)
+data_root: /srv/docker/volumes
+scratch_root: /srv/scratch
+
+# If the disk is empty, Ansible creates the file system. An existing one stays untouched
+data_disk_device: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
+data_disk_label: docker-data
+data_disk: "LABEL={{ data_disk_label }}"
+data_disk_fstype: ext4
+
+swap_size_mb: 1024
+
+# Synology shares (NFS) under /mnt/syno/<name>, per host in host_vars
+nfs_export_root: /volume1
+nfs_shares: []
+
+# Log rotation for all containers (only applies to newly created containers)
+docker_log_max_size: 10m
+docker_log_max_file: 3
+
+# Drivers for Intel QuickSync, only with a passed-through iGPU (pci_mapping in Tofu)
+quicksync_enabled: false

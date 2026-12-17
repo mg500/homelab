@@ -1,0 +1,33 @@
+# Template: the real values are in homelab-private/tofu/terraform.tfvars (symlink, see README)
+pve_endpoint = "https://192.0.2.5:8006/"
+node_name    = "pve"
+vm_user      = "admin"
+dns_servers  = ["192.0.2.1"]
+
+vms = {
+  # Externally reachable services
+  "docker-ext" = {
+    startup_order = 2
+    vlan_id      = 20
+    ipv4_cidr    = "192.0.2.10/24"
+    ipv4_gateway = "192.0.2.1"
+    # iGPU for Jellyfin and Immich, only with a resource mapping on the node
+    # pci_mapping = "igpu"
+  }
+  # Internal services
+  "docker-int" = {
+    startup_order = 1 # DNS (AdGuard) first
+    vlan_id      = 21
+    ipv4_cidr    = "198.51.100.10/24"
+    ipv4_gateway = "198.51.100.1"
+  }
+  # k3s lab, single node (Ansible: k8s.yml)
+  "k8s-int" = {
+    description  = "k3s lab (single node), managed with OpenTofu (homelab/tofu)"
+    tags         = ["k8s", "tofu"]
+    startup_order = 3
+    vlan_id      = 21
+    ipv4_cidr    = "198.51.100.30/24"
+    ipv4_gateway = "198.51.100.1"
+  }
+}

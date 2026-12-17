@@ -1,0 +1,198 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    // Pin GitHub Actions to commit SHAs (supply chain), Renovate maintains the pins
+    "helpers:pinGitHubActionDigests",
+  ],
+  timezone: "Europe/Berlin",
+  labels: ["dependencies"],
+  // Conventional Commits: chore(deps): update … (<stack>)
+  semanticCommits: "enabled",
+
+  // New versions only after three days, so retracted releases never arrive
+  minimumReleaseAge: "3 days",
+  // Many registries (e.g. ghcr.io) provide no date. With the default "timestamp-required" these updates would get stuck
+  minimumReleaseAgeBehaviour: "timestamp-optional",
+  // After the VM backup (PBS, 03:00): a restore loses a few hours at most
+  automergeSchedule: ["* 4-8 * * *"],
+  // No rate limits: release age, schedule, CI and the exceptions below control what arrives
+  prHourlyLimit: 0,
+  prConcurrentLimit: 0,
+  branchConcurrentLimit: 0,
+
+  // Hooks in .pre-commit-config.yaml, so the same versions run locally and in CI
+  "pre-commit": { enabled: true },
+  // Helm charts in the Applications ArgoCD syncs
+  argocd: { managerFilePatterns: ["/^k8s/apps/.+\\.yaml$/"] },
+
+  customManagers: [
+    {
+      description: "CrowdSec plugin version in Traefik's command-line options",
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)traefik/compose\\.yaml$/"],
+      matchStrings: ["--experimental\\.plugins\\.crowdsec-bouncer\\.version=(?<currentValue>v[0-9.]+)"],
+      depNameTemplate: "maxlerebourg/crowdsec-bouncer-traefik-plugin",
+      datasourceTemplate: "github-releases",
+    },
+    {
+      description: "k3s version for the k3s node (Ansible)",
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)ansible/group_vars/k8s/main\\.yml$/"],
+      matchStrings: ["k3s_version: (?<currentValue>v\\S+)"],
+      depNameTemplate: "k3s-io/k3s",
+      datasourceTemplate: "github-releases",
+    },
+  ],
+
+  packageRules: [
+    // Baseline: minor, patch and digests automatically, majors by hand. Exceptions follow,
+    // the last matching rule wins. Diagram in docs/updates-and-deploy.md.
+    {
+      description: "Automerge minor, patch and digests once CI is green",
+      matchFileNames: ["stacks/**", "k8s/**", ".github/**"],
+      matchUpdateTypes: ["minor", "patch", "digest", "pin", "pinDigest"],
+      automerge: true,
+      // Without a PR: Renovate merges the branch straight into main, a PR only appears when CI is red
+      automergeType: "branch",
+    },
+    {
+      description: "Ansible collections and OpenTofu providers: minor and patch automatically. A merge changes nothing until the next playbook run or tofu apply (ADR 0016)",
+      // By manager, not by ansible/**: k3s_version (custom regex manager) stays manual
+      matchManagers: ["ansible-galaxy", "terraform"],
+      matchUpdateTypes: ["minor", "patch"],
+      automerge: true,
+      automergeType: "branch",
+    },
+    {
+      description: "One branch per stack: nothing is grouped across stacks",
+      matchFileNames: ["stacks/**"],
+      additionalBranchPrefix: "{{parentDir}}-",
+      commitMessageSuffix: "({{parentDir}})",
+    },
+    {
+      description: "Minor, patch and digests of a stack in one PR, majors stay separate",
+      matchFileNames: ["stacks/**"],
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      groupName: "{{parentDir}}",
+      // The group title (already contains the stack) only applies to several packages. For a single package
+      // Renovate uses its normal title, then the suffix stays (traefik vs. traefik-int)
+      group: { commitMessageSuffix: "" },
+    },
+    {
+      description: "Server and agents must match: one PR across both stacks",
+      matchFileNames: ["stacks/dozzle/**", "stacks/dozzle-agent/**"],
+      additionalBranchPrefix: "",
+      groupName: "dozzle",
+    },
+    {
+      description: "Same as dozzle",
+      matchFileNames: ["stacks/beszel/**", "stacks/beszel-agent/**"],
+      additionalBranchPrefix: "",
+      groupName: "beszel",
+    },
+    {
+      description: "Group GitHub Actions updates in one PR",
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+    },
+    {
+      description: "Check tools: pre-commit hooks and mise.toml (pre-commit, tofu, Ansible, helm) in one branch, minor and patch automatically. CI checks with the new versions",
+      matchFileNames: [".pre-commit-config.yaml", "mise.toml"],
+      groupName: "Linter",
+      matchUpdateTypes: ["minor", "patch"],
+      automerge: true,
+      automergeType: "branch",
+    },
+    {
+      description: "gitleaks in CI together with the hook, so the same version checks locally",
+      matchDepNames: ["zricethezav/gitleaks"],
+      groupName: "Linter",
+    },
+    {
+      description: "Nextcloud: tags like 35.0.3-ls5, the ls part is the linuxserver build number. Majors only one at a time",
+      matchPackageNames: ["linuxserver/nextcloud"],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$",
+    },
+    {
+      description: "socket-proxy: tags like 3.4.7-r0-ls104, Renovate finds no updates without a custom scheme",
+      matchPackageNames: ["lscr.io/linuxserver/socket-proxy"],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-r(?<build>\\d+)-ls(?<revision>\\d+)$",
+    },
+    {
+      description: "Pin databases to digests: tags like 16-alpine only name the major version, only the digest reveals new patch releases",
+      matchPackageNames: ["/(^|/)(postgres|postgis|redis|valkey|mongo)$/"],
+      pinDigests: true,
+    },
+    {
+      description: "Only patches automatically: offer patch and minor separately, otherwise an open minor hides the patches",
+      matchFileNames: ["stacks/**"],
+      matchPackageNames: ["traefik", "ghcr.io/goauthentik/server"],
+      separateMinorPatch: true,
+    },
+    {
+      description: "Same as above for 0.x versions, where any minor can break things",
+      // beszel stays in one PR with its agent, docmost is internal only and in the daily backup
+      matchFileNames: ["stacks/**", "!stacks/beszel/**", "!stacks/beszel-agent/**", "!stacks/docmost/**"],
+      matchCurrentVersion: "/^v?0\\./",
+      separateMinorPatch: true,
+    },
+    {
+      description: "Minor by hand, in a separate PR: Traefik, Authentik (2026.8 → 2026.11 is effectively a major, never skip a version)",
+      matchFileNames: ["stacks/**"],
+      matchPackageNames: ["traefik", "ghcr.io/goauthentik/server"],
+      matchUpdateTypes: ["minor"],
+      groupName: null,
+      commitMessageSuffix: "({{parentDir}})",
+      automerge: false,
+    },
+    {
+      description: "Minor by hand, in a separate PR: 0.x versions",
+      // beszel stays in one PR with its agent, docmost is internal only and in the daily backup
+      matchFileNames: ["stacks/**", "!stacks/beszel/**", "!stacks/beszel-agent/**", "!stacks/docmost/**"],
+      matchCurrentVersion: "/^v?0\\./",
+      matchUpdateTypes: ["minor"],
+      groupName: null,
+      commitMessageSuffix: "({{parentDir}})",
+      automerge: false,
+    },
+    {
+      description: "CrowdSec plugin by hand, in a separate PR: a bug in it takes down all public routers",
+      matchPackageNames: ["maxlerebourg/crowdsec-bouncer-traefik-plugin"],
+      groupName: null,
+      commitMessageSuffix: "({{parentDir}})",
+      automerge: false,
+    },
+    {
+      description: "By hand: Ansible rolls out Hawser, not Dockhand. A merge alone changes nothing on the hosts",
+      matchFileNames: ["stacks/hawser/**"],
+      automerge: false,
+    },
+    {
+      description: "AdGuard on docker-int only after 10 days: new versions run on the NAS first (adguardhome-nas), so a bug never hits both DNS servers",
+      matchFileNames: ["stacks/adguardhome/**"],
+      minimumReleaseAge: "10 days",
+    },
+    {
+      description: "Databases: no majors or minors, the application dictates the version (versions in docs/updates-and-deploy.md). Patches arrive via the digest",
+      matchPackageNames: ["/(^|/)(postgres|postgis|redis|valkey|mongo)$/"],
+      matchUpdateTypes: ["major", "minor"],
+      enabled: false,
+    },
+    {
+      description: "Immich's Postgres by hand only, following Immich's release notes",
+      matchPackageNames: ["ghcr.io/immich-app/postgres"],
+      enabled: false,
+    },
+    {
+      description: "Wiki.js stays on 2.x: version 3 needs Postgres 17 and a new instance with import, no direct update",
+      matchPackageNames: ["ghcr.io/requarks/wiki"],
+      allowedVersions: "<3",
+    },
+    {
+      description: "MongoDB stays on 4.4: 5.0 and later require AVX, the DS218+'s Celeron J3355 has none",
+      matchPackageNames: ["/(^|/)mongo$/"],
+      allowedVersions: "<5",
+    },
+  ],
+}

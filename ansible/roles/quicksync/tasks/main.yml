@@ -1,0 +1,15 @@
+# Intel QuickSync for Jellyfin and Immich (/dev/dri). The iHD driver is in non-free.
+# The Debian cloud image has its package sources in deb822 format.
+- name: Package sources with non-free
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list.d/debian.sources
+    regexp: '^Components: main\s*$'
+    replace: 'Components: main contrib non-free non-free-firmware'
+
+- name: VA-API drivers
+  ansible.builtin.apt:
+    name:
+      - intel-media-va-driver-non-free
+      - vainfo
+    state: present
+    update_cache: true

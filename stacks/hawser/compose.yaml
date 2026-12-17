@@ -1,0 +1,23 @@
+# docker-int, docker-ext: agent for Dockhand (edge mode, outbound only). Deployed by Ansible, not Dockhand: ansible/README.md#hawser
+name: hawser
+
+services:
+  hawser:
+    image: ghcr.io/finsys/hawser:0.2.54
+    container_name: hawser
+    restart: unless-stopped
+    environment:
+      DOCKHAND_SERVER_URL: ws://${NAS_IP:?}:10000/api/hawser/connect
+      TOKEN: ${HAWSER_TOKEN:?}
+      AGENT_NAME: ${AGENT_NAME:-docker-host}
+      STACKS_DIR: ${DATA_ROOT:?}/hawser/stacks
+      TZ: Europe/Berlin
+    volumes:
+      # Full access to Docker, equivalent to root on the host
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Same path inside and outside, otherwise Docker does not find relative bind mounts
+      # like ./init-data.sh in n8n
+      - ${DATA_ROOT:?}/hawser/stacks:${DATA_ROOT:?}/hawser/stacks
+    # Healthcheck from the image
+    healthcheck:
+      disable: false

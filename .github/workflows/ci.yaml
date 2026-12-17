@@ -1,0 +1,63 @@
+name: CI
+on:
+  pull_request:
+  push:
+    # renovate/**: branches without a PR (automergeType "branch") need CI too
+    branches: [main, "renovate/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (pre-commit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Commit messages are checked against main
+          fetch-depth: 0
+      # tofu and pre-commit from mise.toml, same as locally
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      # Same hooks as locally, gitleaks in its own job
+      - run: pre-commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: gitleaks
+          FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
+      # New commits: in a PR against the base branch, on push since the previous state
+      # (a new branch has no previous state, then against main)
+      - name: Commit messages
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ -n "$BASE_REF" ]]; then
+            range="origin/$BASE_REF..HEAD"
+          elif [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
+            range="$BEFORE..HEAD"
+          else
+            range="origin/main..HEAD"
+          fi
+          scripts/check-commits.sh "$range"
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Whole history, not just the current state
+      - name: gitleaks
+        uses: docker://zricethezav/gitleaks:v8.30.1
+        with:
+          args: git . --config .gitleaks.toml --redact --verbose --no-banner

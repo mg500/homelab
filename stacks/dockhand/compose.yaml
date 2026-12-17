@@ -1,0 +1,22 @@
+# NAS: deploy for all hosts (VMs via Hawser). Update by hand, Dockhand does not deploy itself.
+name: dockhand
+
+services:
+  dockhand:
+    # "-baseline": build for CPUs without AVX2 like the DS218+'s Celeron J3355
+    image: fnsys/dockhand:v1.0.61-baseline
+    container_name: dockhand
+    restart: unless-stopped
+    ports:
+      # Emergency access without Traefik, Hawser connects here
+      - 10000:3000
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      # Full access to Docker, equivalent to root on the host
+      - /var/run/docker.sock:/var/run/docker.sock
+      # SQLite DB, Git stacks and settings
+      - ${DATA_ROOT:?}/dockhand/data:/app/data
+    # Healthcheck from the image
+    healthcheck:
+      disable: false

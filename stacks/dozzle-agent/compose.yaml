@@ -1,0 +1,21 @@
+# docker-int, docker-ext: agent for Dozzle on the NAS (mTLS with built-in keys, so never on the internet).
+name: dozzle-agent
+
+services:
+  dozzle-agent:
+    image: amir20/dozzle:v11.6.2
+    container_name: dozzle-agent
+    command: agent
+    restart: unless-stopped
+    volumes:
+      # Read-only: actions and shell are off in Dozzle anyway
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      # Dozzle on the NAS connects here
+      - 7007:7007
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,14 @@
+- name: NFS package
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+
+# The Synology sets the permissions: squash "Map all users to admin", shared only with the host's IP
+- name: Mount shares
+  ansible.posix.mount:
+    src: "{{ nas_ip }}:{{ nfs_export_root }}/{{ item }}"
+    path: "/mnt/syno/{{ item }}"
+    fstype: nfs
+    opts: vers=4.1,_netdev,x-systemd.automount,nofail
+    state: mounted
+  loop: "{{ nfs_shares }}"

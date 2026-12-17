@@ -1,0 +1,9 @@
+# ansible-galaxy collection install -r requirements.yml
+# Pinned versions, Renovate proposes updates as PRs
+collections:
+  - name: ansible.posix
+    version: 2.2.2
+  - name: community.general
+    version: 14.1.0
+  - name: community.docker
+    version: 5.4.1

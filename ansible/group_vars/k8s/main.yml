@@ -1,0 +1,25 @@
+# k3s version, updates via Renovate. Raise Kubernetes one minor version per step only (1.37 → 1.38)
+k3s_version: v1.37.3+k3s1
+
+# User that gets a kubeconfig on the node (from Cloud-Init, vm_user in Tofu)
+k3s_user: "{{ ansible_user }}"
+# Address of the API and the node. Additional names or IPs for the certificate in k3s_tls_san_extra
+k3s_node_ip: "{{ ansible_host }}"
+k3s_tls_san_extra: []
+
+# Bundled components that should not run. Traefik comes via ArgoCD (k8s/apps/traefik.yaml).
+# ServiceLB stays: services of type LoadBalancer get the node's IP.
+k3s_disable:
+  - traefik
+
+# Copy of the kubeconfig on the Mac, the context is named after the host
+k3s_kubeconfig_local: "{{ lookup('env', 'HOME') }}/.kube/{{ inventory_hostname }}.yaml"
+
+# Separate disk for the PersistentVolumes of local-path (k3s default StorageClass).
+# Cluster state and images live on the system disk, the manifests come from Git.
+data_root: /var/lib/rancher/k3s/storage
+data_root_owner: root
+data_disk_device: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
+data_disk_label: k8s-data
+data_disk: "LABEL={{ data_disk_label }}"
+data_disk_fstype: ext4

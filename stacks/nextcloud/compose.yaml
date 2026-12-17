@@ -1,0 +1,37 @@
+# docker-ext: files, public.
+name: nextcloud
+
+services:
+  nextcloud:
+    image: linuxserver/nextcloud:35.0.3-ls5
+    container_name: nextcloud
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Berlin
+    volumes:
+      - ${DATA_ROOT:?}/nextcloud/config:/config
+      - ${DATA_ROOT:?}/nextcloud/data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-k", "https://127.0.0.1:443/status.php"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.next.rule: Host(`next.${DOMAIN:?}`)
+      # Public: additionally via the entrypoint public
+      traefik.http.routers.next.entrypoints: websecure,public
+      traefik.http.services.next.loadbalancer.server.port: "443"
+      # linuxserver/nextcloud only speaks HTTPS internally, with a self-signed certificate
+      traefik.http.services.next.loadbalancer.server.scheme: https
+      traefik.http.services.next.loadbalancer.serverstransport: insecure@file
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,91 @@
+# All checks, locally before every commit (pre-commit install) and in CI.
+# Hook versions only here, pre-commit, tofu and Ansible in mise.toml. Renovate maintains both.
+# `pre-commit install` also installs the commit-msg hook, all other hooks run before the commit only.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  # Separate job in CI (the hook only checks staged files)
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  # Commit messages, in CI for all new commits (scripts/check-commits.sh)
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, docs, refactor, ci, chore, revert]
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
+  # Only links within the repo (files and anchors), external links would be unreliable in CI
+  - repo: https://github.com/lycheeverse/lychee
+    rev: lychee-v0.24.2
+    hooks:
+      - id: lychee
+        args: [--no-progress, --offline, --include-fragments]
+        types: [markdown]
+        exclude: ^docs/adr/0000-template\.md$ # placeholder link
+
+  - repo: local
+    hooks:
+      - id: forbidden-patterns
+        name: Own domain and forbidden patterns
+        entry: scripts/check-forbidden.sh
+        language: script
+      - id: validate-compose
+        name: Validate compose stacks
+        entry: scripts/validate-compose.sh
+        language: script
+        files: (compose\.yaml|\.env\.example)$
+        pass_filenames: false
+      - id: stacks-readme
+        name: Check stack overview
+        entry: scripts/check-stacks-readme.sh
+        language: script
+        files: ^stacks/
+        pass_filenames: false
+      - id: gen-docs
+        name: Generated tables in the docs
+        entry: scripts/gen-docs.sh
+        language: script
+        files: ^(stacks/|docs/updates-and-deploy\.md$|scripts/gen-docs\.sh$)
+        pass_filenames: false
+      - id: ansible-lint
+        name: Lint Ansible
+        # Install collections explicitly, ansible-lint does not find ansible/requirements.yml
+        entry: bash -c 'cd ansible && ansible-galaxy collection install -r requirements.yml >/dev/null && ansible-lint'
+        language: python
+        additional_dependencies: [ansible-lint==26.11.1]
+        files: ^ansible/
+        pass_filenames: false
+      # tofu comes from mise.toml
+      - id: tofu-fmt
+        name: OpenTofu format
+        entry: tofu -chdir=tofu fmt -check -diff
+        language: system
+        files: ^tofu/.*\.(tf|tfvars\.example)$
+        pass_filenames: false
+      - id: tofu-validate
+        name: OpenTofu validate
+        entry: bash -c 'cd tofu && tofu init -backend=false -input=false >/dev/null && tofu validate'
+        language: system
+        files: ^tofu/
+        pass_filenames: false

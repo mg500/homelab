@@ -1,0 +1,90 @@
+# docker-ext: login (SSO), public. OIDC for apps with their own login, ForwardAuth (authentik@file) for apps without.
+name: authentik
+
+services:
+  server:
+    image: ghcr.io/goauthentik/server:2026.11.0
+    # Fixed name, Traefik reaches the ForwardAuth endpoint by it on the network proxy
+    container_name: authentik-server
+    command: server
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &authentik-env
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?}
+      AUTHENTIK_POSTGRESQL__HOST: db
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${DB_PASSWORD:?}
+    shm_size: 512mb
+    # Emergency access when Traefik is down: host only, via SSH tunnel
+    # (ssh -L 10300:127.0.0.1:10300 <host>, then http://localhost:10300).
+    # Login for apps only via auth.${DOMAIN}
+    ports:
+      - 127.0.0.1:10300:9000
+    volumes:
+      - ${DATA_ROOT:?}/authentik/data:/data
+      - ${DATA_ROOT:?}/authentik/custom-templates:/templates
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.auth.rule: Host(`auth.${DOMAIN:?}`)
+      # Public: the login must also be reachable from outside
+      traefik.http.routers.auth.entrypoints: websecure,public
+      traefik.http.routers.auth.service: auth
+      # Callback of the embedded outpost on the host of the protected app
+      # (forward auth in "single application" mode), for all subdomains
+      traefik.http.routers.auth-outpost.rule: HostRegexp(`^.+\.${DOMAIN:?}$$`) && PathPrefix(`/outpost.goauthentik.io/`)
+      traefik.http.routers.auth-outpost.entrypoints: websecure,public
+      traefik.http.routers.auth-outpost.priority: "1000"
+      traefik.http.routers.auth-outpost.service: auth
+      traefik.http.services.auth.loadbalancer.server.port: "9000"
+
+  worker:
+    image: ghcr.io/goauthentik/server:2026.11.0
+    command: worker
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *authentik-env
+    shm_size: 512mb
+    # No Docker socket: outposts other than the embedded outpost are not managed automatically
+    volumes:
+      - ${DATA_ROOT:?}/authentik/data:/data
+      - ${DATA_ROOT:?}/authentik/custom-templates:/templates
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  db:
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - ${DATA_ROOT:?}/authentik/db:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authentik -d authentik"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  proxy:
+    external: true

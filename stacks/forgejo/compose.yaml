@@ -1,0 +1,64 @@
+# docker-int: Git and CI (Forgejo Actions, jobs in the stack forgejo-runner).
+name: forgejo
+
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.3
+    container_name: forgejo
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      USER_UID: 1000
+      USER_GID: 1000
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: db:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD: ${DB_PASSWORD:?}
+      FORGEJO__server__ROOT_URL: "https://git.${DOMAIN:?}/"
+      FORGEJO__server__SSH_DOMAIN: "git.${DOMAIN:?}"
+      FORGEJO__server__SSH_PORT: 10352
+      # Forgejo Actions, jobs run on the stack forgejo-runner
+      FORGEJO__actions__ENABLED: "true"
+    ports:
+      # Git over SSH, HTTP only via Traefik
+      - "10352:22"
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT:?}/forgejo/data:/data
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.git.rule: Host(`git.${DOMAIN:?}`)
+      traefik.http.services.git.loadbalancer.server.port: "3000"
+
+  db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    container_name: forgejo-db
+    environment:
+      POSTGRES_DB: forgejo
+      POSTGRES_USER: forgejo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT:?}/forgejo/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forgejo -d forgejo"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  proxy:
+    external: true

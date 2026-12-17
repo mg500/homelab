@@ -1,0 +1,12 @@
+# VLAN 20, externally reachable services
+
+# Jellyfin and Immich. On the Synology: video, music, gallery read-only (:ro in the containers),
+# docker-share read/write (Immich's UPLOAD_LOCATION)
+nfs_shares:
+  - video
+  - music
+  - gallery
+  - docker-share
+
+# iGPU passed through (pci_mapping in Tofu)
+quicksync_enabled: true

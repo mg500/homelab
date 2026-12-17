@@ -1,0 +1,48 @@
+# docker-ext: dashboard, public only with login via Authentik. Config in the repo (config/), reloads changes itself.
+name: homepage
+
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.10.0
+    container_name: homepage
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: "*"
+      PUID: 1000
+      PGID: 1000
+      # In services.yaml as {{HOMEPAGE_VAR_CROWDSEC_PASSWORD}} (widget crowdsec)
+      HOMEPAGE_VAR_CROWDSEC_PASSWORD: ${CROWDSEC_HOMEPAGE_PASSWORD:?}
+      # In services.yaml as {{HOMEPAGE_VAR_AUTHENTIK_TOKEN}} (widget authentik)
+      HOMEPAGE_VAR_AUTHENTIK_TOKEN: ${AUTHENTIK_HOMEPAGE_TOKEN:?}
+      # Do not write domain and addresses into the config, use {{HOMEPAGE_VAR_DOMAIN}}
+      HOMEPAGE_VAR_DOMAIN: ${DOMAIN:?}
+      HOMEPAGE_VAR_LAN: ${LAN_PREFIX:?}
+      HOMEPAGE_VAR_MYFRITZ: ${MYFRITZ_HOST:?}
+      HOMEPAGE_VAR_FRITZBOX_GH: ${FRITZBOX_GH_IP:?}
+    # AdGuard Home instead of the host's resolver: the domain then points, as in the LAN, to
+    # Traefik (entrypoint websecure). Otherwise siteMonitor checks via the public IP,
+    # and all non-public services show up red.
+    dns:
+      - ${DNS_IP:?}
+    volumes:
+      # homepage writes logs to config/logs (in .gitignore)
+      - ./config:/app/config
+    restart: unless-stopped
+    # Healthcheck from the image
+    healthcheck:
+      disable: false
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.dash.rule: Host(`dash.${DOMAIN:?}`)
+      # Public only with login via Authentik, without in LAN/VPN
+      traefik.http.routers.dash-public.rule: Host(`dash.${DOMAIN:?}`)
+      traefik.http.routers.dash-public.entrypoints: public
+      traefik.http.routers.dash-public.middlewares: authentik@file
+      traefik.http.routers.dash-public.service: dash
+      traefik.http.services.dash.loadbalancer.server.port: "3000"
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,92 @@
+# docker-int: runner for Forgejo Actions, jobs in their own Docker (dind). Limits and registration: README.md
+name: forgejo-runner
+
+services:
+  runner:
+    image: data.forgejo.org/forgejo/runner:13.3.0 # healthcheck: none no endpoint, status in Forgejo under Actions → Runners
+    container_name: forgejo-runner
+    depends_on:
+      docker:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_CERT_PATH: /certs/client
+      DOCKER_TLS_VERIFY: "1"
+    command: forgejo-runner daemon --config /etc/forgejo-runner/config.yml
+    # AdGuard instead of the VM's 8.8.8.8: git.${DOMAIN} must point to the internal Traefik. Via the
+    # public IP the runner ends up on the entrypoint public, where git is blocked (404).
+    dns:
+      - ${DNS_IP:?}
+    configs:
+      - source: runner-config
+        target: /etc/forgejo-runner/config.yml
+    volumes:
+      # Working directory and cache of the actions, no backup needed
+      - runner-data:/data
+      - docker-certs:/certs:ro
+    restart: unless-stopped
+
+  # Separate Docker daemon for the jobs. The service is called docker because the TLS certificate of
+  # dind is only valid for the names docker and localhost.
+  docker:
+    image: docker:29.10.2-dind
+    container_name: forgejo-runner-dind
+    hostname: docker
+    privileged: true
+    # Same as for the runner, also applies to the jobs (actions/checkout fetches from git.${DOMAIN})
+    dns:
+      - ${DNS_IP:?}
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - docker-certs:/certs
+      # Images and containers of the jobs. Named volume instead of ${DATA_ROOT}: overlay2 does not work on NFS
+      - dind-data:/var/lib/docker
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+# Inline instead of a file, so nothing has to sit next to the compose file. Compose fills in the
+# variables at deploy time, so the token comes from Infisical.
+configs:
+  runner-config:
+    content: |
+      log:
+        level: info
+        job_level: info
+      runner:
+        file: /data/.runner
+        capacity: 1
+        timeout: 3h
+        shutdown_timeout: 3h
+        # name:docker://image. ubuntu-latest only as an alias so workflows from GitHub run;
+        # it is Debian with Node, not a full Ubuntu image like on GitHub.
+        labels:
+          - docker:docker://node:22-bookworm
+          - ubuntu-latest:docker://node:22-bookworm
+      cache:
+        enabled: true
+        dir: /data/cache
+      container:
+        # Empty: a separate network per job in dind
+        network: ""
+        privileged: false
+        # Jobs get no Docker. For docker build in jobs, set "tcp://docker:2376" here
+        # and share /certs/client, then every job can control dind.
+        docker_host: "-"
+        valid_volumes: []
+      server:
+        connections:
+          forgejo:
+            url: https://git.${DOMAIN:?}/
+            uuid: ${RUNNER_UUID:?}
+            token: ${RUNNER_TOKEN:?}
+
+volumes:
+  runner-data:
+  docker-certs:
+  dind-data:

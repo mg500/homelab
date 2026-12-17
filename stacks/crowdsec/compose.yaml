@@ -1,0 +1,81 @@
+# docker-ext: detects attacks in Traefik's access logs, bans are enforced by Traefik's plugin (entrypoint public).
+# Deploy before Traefik: the middleware crowdsec@file needs the LAPI at crowdsec:8080.
+name: crowdsec
+
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: crowdsec-socket-proxy
+    environment:
+      # CrowdSec only reads the logs of the container traefik: INFO is needed at startup,
+      # EVENTS for newly started containers
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      EVENTS: 1
+      INFO: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - socket
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3
+    container_name: crowdsec
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      COLLECTIONS: crowdsecurity/traefik crowdsecurity/http-cve crowdsecurity/whitelist-good-actors
+      # Creates the bouncer for Traefik with this key at startup
+      BOUNCER_KEY_traefik: ${CROWDSEC_BOUNCER_KEY:?}
+      TZ: Europe/Berlin
+    volumes:
+      - ${DATA_ROOT:?}/crowdsec/config:/etc/crowdsec
+      - ${DATA_ROOT:?}/crowdsec/data:/var/lib/crowdsec/data
+    configs:
+      - source: acquis
+        target: /etc/crowdsec/acquis.d/traefik.yaml
+    ports:
+      # Metrics for Prometheus on docker-int. No login, reachable internally only
+      - 6060:6060
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      # proxy: Traefik queries the bans here (LAPI, only with the bouncer key)
+      - proxy
+      - socket
+
+configs:
+  acquis:
+    content: |
+      source: docker
+      docker_host: tcp://socket-proxy:2375
+      container_name:
+        - traefik
+      labels:
+        type: traefik
+
+networks:
+  proxy:
+    external: true
+  # Only between CrowdSec and the socket proxy, no internet access
+  socket:
+    internal: true

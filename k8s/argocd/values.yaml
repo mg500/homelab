@@ -1,0 +1,32 @@
+# Lean single node: no Dex (local admin, later OIDC via Authentik), no notifications, no ApplicationSet
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+
+configs:
+  cm:
+    # No domain in the public repo: without url ArgoCD redirects relative to the request (e.g. after logout).
+    # Needs the real URL once OIDC via Authentik comes.
+    url: ""
+  params:
+    # TLS ends at traefik-int (ADR 0019)
+    server.insecure: true
+
+# Route in the cluster's Traefik, the first label is enough (ADR 0019)
+extraObjects:
+  - apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      name: argocd-server
+      namespace: argocd
+    spec:
+      entryPoints: [web]
+      routes:
+        - match: HostRegexp(`^argocd\.`)
+          kind: Rule
+          services:
+            - name: argocd-server
+              port: 80

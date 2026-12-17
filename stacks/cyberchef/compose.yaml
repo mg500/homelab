@@ -1,0 +1,25 @@
+# docker-int: tool for encoding and converting data.
+name: cyberchef
+
+services:
+  cyberchef:
+    image: ghcr.io/gchq/cyberchef:11.7.0
+    container_name: cyberchef
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.cyberchef.rule: Host(`cyberchef.${DOMAIN:?}`)
+      traefik.http.services.cyberchef.loadbalancer.server.port: "8080"
+
+networks:
+  proxy:
+    external: true

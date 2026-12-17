@@ -1,0 +1,34 @@
+# docker-int: DNS with rewrites for *.${DOMAIN}, secondary server: adguardhome-nas.
+name: adguardhome
+
+services:
+  adguardhome:
+    container_name: adguardhome
+    image: adguard/adguardhome:v1.0.1
+    ports:
+      # DNS for the whole network
+      - "53:53/tcp"
+      - "53:53/udp"
+      # Web UI for adguardhome-sync on the NAS (source of the configuration)
+      - "10280:80/tcp"
+    volumes:
+      - ${DATA_ROOT:?}/adguardhome/work:/opt/adguardhome/work
+      - ${DATA_ROOT:?}/adguardhome/conf:/opt/adguardhome/conf
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/login.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.adguard.rule: Host(`adguard.${DOMAIN:?}`)
+      traefik.http.services.adguard.loadbalancer.server.port: "80"
+
+networks:
+  proxy:
+    external: true

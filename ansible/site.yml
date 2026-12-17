@@ -1,0 +1,12 @@
+# Sets up the Docker hosts. Individual parts with --tags, e.g. --tags docker
+- name: Set up Docker hosts
+  hosts: docker_host
+  become: true
+  roles:
+    - {role: base, tags: base}
+    - {role: swap, tags: swap}
+    - {role: storage, tags: storage}
+    - {role: nfs_mounts, tags: nfs}
+    - {role: docker, tags: docker}
+    - {role: hawser, tags: hawser}
+    - {role: quicksync, tags: quicksync, when: quicksync_enabled}

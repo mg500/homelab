@@ -1,0 +1,26 @@
+# docker-int, docker-ext: agent for Beszel on the NAS, the hub connects on port 45876.
+name: beszel-agent
+
+services:
+  beszel-agent:
+    image: henrygd/beszel-agent:0.21.2
+    container_name: beszel-agent
+    restart: unless-stopped
+    # On the host network, otherwise the agent only sees its own container's traffic
+    network_mode: host
+    environment:
+      LISTEN: 45876
+      KEY: ${BESZEL_KEY:?}
+      TZ: Europe/Berlin
+    volumes:
+      - ${DATA_ROOT:?}/beszel-agent/data:/var/lib/beszel-agent
+      # Data disk as a second disk in Beszel (only the root disk is visible otherwise)
+      - ${DATA_ROOT:?}/beszel-agent/data:/extra-filesystems/data:ro
+      # For per-container values, read-only
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ["CMD", "/agent", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

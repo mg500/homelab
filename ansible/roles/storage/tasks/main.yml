@@ -1,0 +1,26 @@
+# force is off: a disk with a file system is never reformatted
+- name: Create file system on the empty data disk
+  community.general.filesystem:
+    dev: "{{ data_disk_device }}"
+    fstype: "{{ data_disk_fstype }}"
+    opts: "-L {{ data_disk_label }}"
+  when: data_disk_device | length > 0
+
+- name: Mount separate disk for DATA_ROOT
+  ansible.posix.mount:
+    src: "{{ data_disk }}"
+    path: "{{ data_root }}"
+    fstype: "{{ data_disk_fstype }}"
+    opts: defaults,nofail
+    state: mounted
+  when: data_disk | length > 0
+
+# The k3s node has no SCRATCH_ROOT, DATA_ROOT is owned by root there (data_root_owner)
+- name: Create DATA_ROOT and SCRATCH_ROOT
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ data_root_owner | default(docker_user) }}"
+    group: "{{ data_root_owner | default(docker_user) }}"
+    mode: "0755"
+  loop: "{{ [data_root, scratch_root | default('')] | select }}"

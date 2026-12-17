@@ -1,0 +1,32 @@
+# docker-ext: music quiz with Spotify, public. Setup: README.md
+name: kennste
+
+services:
+  kennste:
+    image: ghcr.io/mg500/kennste:edge # tag-check: ignore no release yet, pin to the version afterwards
+    environment:
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:?}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:?}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+      # Must match the public URL
+      NEXTAUTH_URL: https://spotify.${DOMAIN:?}
+    volumes:
+      # Played songs, so later games bring new ones first (DATA_DIR=/data from the image)
+      - ${DATA_ROOT:?}/kennste/data:/data
+    restart: unless-stopped
+    # Healthcheck from the image
+    healthcheck:
+      disable: false
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.spotify.rule: Host(`spotify.${DOMAIN:?}`)
+      # Public: additionally via the entrypoint public
+      traefik.http.routers.spotify.entrypoints: websecure,public
+      traefik.http.services.spotify.loadbalancer.server.port: "3000"
+
+networks:
+  proxy:
+    external: true

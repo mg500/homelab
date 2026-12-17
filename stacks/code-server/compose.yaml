@@ -1,0 +1,51 @@
+# docker-int: editor in the browser with Claude Code, additional login via Authentik. Setup: README.md
+name: code-server
+
+services:
+  code-server:
+    image: linuxserver/code-server:4.149.1
+    container_name: code-server
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Berlin
+      - PASSWORD=${PASSWORD:?}
+      # tmux for persistent sessions, installed at startup
+      - DOCKER_MODS=linuxserver/mods:universal-package-install
+      - INSTALL_PACKAGES=tmux
+    volumes:
+      - ${DATA_ROOT:?}/code-server/config:/config
+    configs:
+      - source: claude-path
+        target: /custom-cont-init.d/10-claude-path
+        mode: 0755
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8443/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.code.rule: Host(`code.${DOMAIN:?}`)
+      # In addition to LAN/VPN, because an agent with Git access runs inside
+      traefik.http.routers.code.middlewares: authentik@file
+      traefik.http.services.code.loadbalancer.server.port: "8443"
+
+# The installers of Claude Code and uv put the commands in ~/.local/bin, which is not in the PATH
+# of the terminal. Inline instead of a file, so nothing has to sit next to the compose file.
+configs:
+  claude-path:
+    content: |
+      #!/bin/bash
+      line='export PATH="$$HOME/.local/bin:$$PATH"'
+      grep -qxF "$$line" /config/.bashrc 2>/dev/null || echo "$$line" >>/config/.bashrc
+      chown abc:abc /config/.bashrc
+
+networks:
+  proxy:
+    external: true

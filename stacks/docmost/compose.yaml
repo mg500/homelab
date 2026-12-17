@@ -1,0 +1,68 @@
+# docker-int: notes and documentation.
+name: docmost
+
+services:
+  docmost:
+    image: docmost/docmost:0.98.1
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_URL: "https://docmost.${DOMAIN:?}"
+      APP_SECRET: ${APP_SECRET:?}
+      DATABASE_URL: "postgresql://docmost:${DB_PASSWORD:?}@db:5432/docmost?schema=public"
+      REDIS_URL: "redis://redis:6379"
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT:?}/docmost/storage:/app/data/storage
+    healthcheck:
+      # Since 0.98 without shell and curl (Docker Hardened Image), only node is in the image
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.docmost.rule: Host(`docmost.${DOMAIN:?}`)
+      traefik.http.services.docmost.loadbalancer.server.port: "3000"
+
+  db:
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    environment:
+      POSTGRES_DB: docmost
+      POSTGRES_USER: docmost
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT:?}/docmost/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docmost -d docmost"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  redis:
+    image: redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  redis_data:
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,4 @@
+- name: Restart resolver
+  ansible.builtin.service:
+    name: systemd-resolved
+    state: restarted

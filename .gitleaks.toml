@@ -1,0 +1,21 @@
+# gitleaks default rules plus custom rules for this repo.
+# The own domain is not here but in the secret FORBIDDEN_PATTERNS
+# (see scripts/check-forbidden.sh).
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "dyndns-hostname"
+description = "Hostname at a DynDNS provider (reveals the own domain)"
+regex = '''(?i)\b[a-z0-9][a-z0-9.-]*\.(ddnss\.(de|ch|eu|org)|ipv64\.(net|de)|any64\.de|duckdns\.org|dynv6\.(net|com)|myfritz\.(net|link)|no-ip\.(org|com|biz)|ddns\.net|dyndns\.org|spdns\.(de|eu|org)|freeddns\.org|dedyn\.io|feste-ip\.net)\b'''
+keywords = ["ddnss", "ipv64", "any64", "duckdns", "dynv6", "myfritz", "no-ip", "ddns.net", "dyndns", "spdns", "freeddns", "dedyn", "feste-ip"]
+
+[[rules]]
+id = "assignment-with-password"
+description = "Password, secret or token with a fixed value in .env or compose file"
+# Empty values and variables (${VAR}) are allowed, anything else is a finding
+regex = '''(?im)^[\s-]*[A-Z0-9_]*(PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY)[A-Z0-9_]*\s*[:=]\s*["']?([^\s"'$#{][^\s"'#]{3,})'''
+secretGroup = 2
+path = '''(^|/)(\.env[^/]*|[^/]*compose[^/]*\.ya?ml)$'''
+keywords = ["pass", "secret", "token", "key"]

@@ -1,0 +1,9 @@
+# Second hop behind traefik-int (ADR 0019): HTTP only, TLS and login happen there.
+# ServiceLB of k3s publishes port 80 on the node.
+ports:
+  web:
+    forwardedHeaders:
+      # Port 80 of k8s-int is only reachable from VLAN 21, the FortiGate blocks the rest
+      insecure: true
+  websecure:
+    enabled: false

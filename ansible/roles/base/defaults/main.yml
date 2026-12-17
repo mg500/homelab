@@ -1,0 +1,2 @@
+# Stub listener of systemd-resolved (127.0.0.53:53). Off on the host with AdGuard (port 53)
+base_resolved_stub_listener: true

@@ -1,0 +1,53 @@
+# Hawser does not run via Dockhand (it would cut its own connection), hence here.
+# No checkout of the repo on the host: only the compose file from stacks/hawser/
+- name: PyYAML for community.docker
+  ansible.builtin.apt:
+    name: python3-yaml
+    state: present
+
+- name: Folders for Hawser and the stacks
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ docker_user }}"
+    group: "{{ docker_user }}"
+    mode: "0755"
+  loop:
+    - "{{ hawser_dir }}"
+    - "{{ hawser_dir }}/stacks"
+
+- name: Compose file from the repo
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../stacks/hawser/compose.yaml"
+    dest: "{{ hawser_dir }}/compose.yaml"
+    owner: "{{ docker_user }}"
+    group: "{{ docker_user }}"
+    mode: "0644"
+
+- name: .env with the token
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ hawser_dir }}/.env"
+    owner: "{{ docker_user }}"
+    group: "{{ docker_user }}"
+    mode: "0600"
+  when: hawser_token | length > 0
+  no_log: true
+  diff: false
+
+- name: Existing .env
+  ansible.builtin.stat:
+    path: "{{ hawser_dir }}/.env"
+  register: hawser_env
+
+- name: Hint without token
+  ansible.builtin.debug:
+    msg: "No .env in {{ hawser_dir }}, Hawser does not start. Run again with -e hawser_token=… --limit {{ inventory_hostname }}"
+  when: not hawser_env.stat.exists
+
+# Restarts when the image or .env has changed
+- name: Hawser is running
+  community.docker.docker_compose_v2:
+    project_src: "{{ hawser_dir }}"
+    state: present
+  when: hawser_env.stat.exists

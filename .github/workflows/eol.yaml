@@ -1,0 +1,36 @@
+name: Database end of support
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  eol:
+    name: Check end of support
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # One open issue with this title: created, updated or closed depending on the report
+      - name: Update issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Database end of support
+        run: |
+          rc=0
+          scripts/check-eol.sh >report.md || rc=$?
+          [[ $rc -ge 2 ]] && exit "$rc"
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title |
+            jq -r --arg t "$TITLE" 'map(select(.title == $t))[0].number // empty')
+          if [[ $rc -eq 1 ]]; then
+            if [[ -n "$number" ]]; then
+              gh issue edit "$number" --body-file report.md
+            else
+              gh issue create --title "$TITLE" --body-file report.md
+            fi
+          elif [[ -n "$number" ]]; then
+            gh issue close "$number" --comment "$(cat report.md)"
+          fi

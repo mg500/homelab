@@ -1,0 +1,44 @@
+# docker-ext: push notifications, public for the mobile app. Nothing allowed without login (deny-all).
+name: ntfy
+
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.4
+    container_name: ntfy
+    command: serve
+    restart: unless-stopped
+    environment:
+      NTFY_BASE_URL: https://ntfy.${DOMAIN:?}
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_AUTH_FILE: /var/lib/ntfy/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_AUTH_USERS: ${NTFY_AUTH_USERS:?}
+      NTFY_ENABLE_LOGIN: "true"
+      NTFY_ATTACHMENT_CACHE_DIR: /var/lib/ntfy/attachments
+      # For push on iOS: ntfy.sh wakes the app, the message itself stays here
+      NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
+      TZ: Europe/Berlin
+    volumes:
+      - ${DATA_ROOT:?}/ntfy/data:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 -O - http://localhost:80/v1/health | grep -q '\"healthy\":true'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.ntfy.rule: Host(`ntfy.${DOMAIN:?}`)
+      # Public without Authentik: apps and scripts log in to ntfy themselves
+      traefik.http.routers.ntfy-public.rule: Host(`ntfy.${DOMAIN:?}`)
+      traefik.http.routers.ntfy-public.entrypoints: public
+      traefik.http.routers.ntfy-public.service: ntfy
+      traefik.http.services.ntfy.loadbalancer.server.port: "80"
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,22 @@
+# NAS: logs of all hosts, the NAS via the socket, the VMs via dozzle-agent (port 7007). Route via traefik-int.
+name: dozzle
+
+services:
+  dozzle:
+    image: amir20/dozzle:v11.6.2
+    container_name: monitoring-dozzle
+    restart: unless-stopped
+    environment:
+      # Comma-separated, e.g. 192.0.2.10:7007,192.0.2.11:7007
+      DOZZLE_REMOTE_AGENT: ${DOZZLE_AGENTS:?}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${DATA_ROOT:?}/dozzle/data:/data
+    ports:
+      - 10003:8080
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,48 @@
+---
+# https://gethomepage.dev/configs/settings/
+
+title: Homelab
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+
+# Three tabs, each with up to five groups side by side
+layout:
+  # --- Apps ---
+  Photos & places:
+    tab: Apps
+    icon: mdi-image-multiple
+  Media:
+    tab: Apps
+    icon: mdi-play-circle
+  Documents:
+    tab: Apps
+    icon: mdi-file-document-multiple
+  Tools:
+    tab: Apps
+    icon: mdi-tools
+
+  # --- Admin ---
+  Deploy:
+    tab: Admin
+    icon: mdi-rocket-launch
+  Access:
+    tab: Admin
+    icon: mdi-shield-lock
+  Monitoring:
+    tab: Admin
+    icon: mdi-chart-line
+  Backup:
+    tab: Admin
+    icon: mdi-backup-restore
+
+  # --- Network & devices ---
+  Network:
+    tab: Network & devices
+    icon: mdi-lan
+  Server:
+    tab: Network & devices
+    icon: mdi-server
+  Home:
+    tab: Network & devices
+    icon: mdi-home

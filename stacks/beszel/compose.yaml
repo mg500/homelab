@@ -1,0 +1,49 @@
+# NAS: resource monitoring, hub and agent for the NAS. Route via traefik-int. Setup: README.md
+name: beszel
+
+services:
+  beszel:
+    image: henrygd/beszel:0.21.2
+    container_name: beszel
+    restart: unless-stopped
+    environment:
+      # For the links in notifications
+      APP_URL: https://beszel.${DOMAIN:?}
+      TZ: Europe/Berlin
+    volumes:
+      - ${DATA_ROOT:?}/beszel/data:/beszel_data
+      - ${DATA_ROOT:?}/beszel/socket:/beszel_socket
+    ports:
+      - 10004:8090
+    healthcheck:
+      test: ["CMD", "/beszel", "health", "--url", "http://localhost:8090"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  beszel-agent:
+    image: henrygd/beszel-agent:0.21.2
+    container_name: beszel-agent
+    restart: unless-stopped
+    # On the host network, otherwise the agent only sees its own container's traffic
+    network_mode: host
+    environment:
+      # The hub connects via the shared socket, its public key is enough for that
+      LISTEN: /beszel_socket/beszel.sock
+      KEY: ${BESZEL_KEY:?}
+      TZ: Europe/Berlin
+    volumes:
+      - ${DATA_ROOT:?}/beszel/agent:/var/lib/beszel-agent
+      - ${DATA_ROOT:?}/beszel/socket:/beszel_socket
+      # For per-container values, read-only
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Usage of the file system under DATA_ROOT (volume1 on the Synology). An empty
+      # folder is enough, Beszel measures the whole file system it is on.
+      - ${DATA_ROOT:?}/beszel/disk:/extra-filesystems/volume1:ro
+    healthcheck:
+      test: ["CMD", "/agent", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

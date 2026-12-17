@@ -1,0 +1,9 @@
+# Sets up the k3s VM (single node). Individual parts with --tags, e.g. --tags k3s
+- name: Set up k3s node
+  hosts: k8s
+  become: true
+  roles:
+    - {role: base, tags: base}
+    - {role: storage, tags: storage}
+    - {role: k3s, tags: k3s}
+    - {role: argocd, tags: argocd}

@@ -1,0 +1,47 @@
+# Installs ArgoCD once, afterwards ArgoCD manages itself from k8s/ (ADR 0018).
+# Chart and version come from k8s/apps/argocd.yaml, the same file Renovate updates.
+- name: Check whether ArgoCD is bootstrapped
+  ansible.builtin.command: k3s kubectl get application root -n argocd
+  register: argocd_root
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Chart of the ArgoCD Application
+  ansible.builtin.set_fact:
+    argocd_chart: "{{ (lookup('ansible.builtin.file', argocd_k8s_dir ~ '/apps/argocd.yaml') | from_yaml).spec.sources[0] }}"
+
+# Helm from mise on the Mac, nothing to install on the node
+- name: Install ArgoCD with Helm
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - argocd
+      - "{{ argocd_chart.chart }}"
+      - --repo
+      - "{{ argocd_chart.repoURL }}"
+      - --version
+      - "{{ argocd_chart.targetRevision }}"
+      - --namespace
+      - argocd
+      - --create-namespace
+      - --values
+      - "{{ argocd_k8s_dir }}/argocd/values.yaml"
+      - --wait
+      - --timeout
+      - 5m
+  environment:
+    KUBECONFIG: "{{ k3s_kubeconfig_local }}"
+  delegate_to: localhost
+  become: false
+  when: argocd_root.rc != 0
+  changed_when: true
+
+- name: Apply the app of apps
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.file', argocd_k8s_dir ~ '/root.yaml') }}"
+  when: argocd_root.rc != 0
+  changed_when: true

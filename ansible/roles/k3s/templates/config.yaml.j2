@@ -1,0 +1,13 @@
+# Managed by Ansible (role k3s), changes here are lost on the next run
+node-ip: "{{ k3s_node_ip }}"
+
+tls-san:
+  - "{{ k3s_node_ip }}"
+{% for san in k3s_tls_san_extra %}
+  - "{{ san }}"
+{% endfor %}
+
+disable:
+{% for item in k3s_disable %}
+  - {{ item }}
+{% endfor %}
