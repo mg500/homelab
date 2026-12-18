@@ -1,6 +1,6 @@
 # Kubernetes
 
-ArgoCD on `k8s-int` pulls everything in this folder from `main` (GitOps). `root.yaml` is the app of apps: each file in `apps/` is one Application, its Helm values or manifests live in a folder of the same name. Why: [ADR 0018](../docs/adr/0018-argocd-app-of-apps.md), which services: [ADR 0015](../docs/adr/0015-hybrid-k3s-for-internal-services.md), which charts: [ADR 0020](../docs/adr/0020-helm-charts-upstream-or-app-template.md).
+ArgoCD on `k8s-int` pulls everything in this folder from `main` (GitOps). `root.yaml` is the app of apps: each file in `apps/` is one Application, its Helm values or manifests live in a folder of the same name. Why: [ADR 0018](../docs/adr/0018-argocd-app-of-apps.md), which services: [ADR 0015](../docs/adr/0015-hybrid-k3s-for-internal-services.md), where the objects of a service come from: [ADR 0020](../docs/adr/0020-source-of-kubernetes-objects.md) (proposed).
 
 ```mermaid
 flowchart LR
@@ -13,9 +13,23 @@ flowchart LR
 | `apps/` | One Application per component, chart versions for Renovate |
 | `<name>/` | Helm values or plain manifests of the component |
 
+## Conventions
+
+Every app follows these rules, whichever way its objects are built ([ADR 0020](../docs/adr/0020-source-of-kubernetes-objects.md), still open).
+
+| Rule | Why |
+|---|---|
+| Chart version and image tag pinned, never `latest` | Renovate raises them, Git shows what runs |
+| Values only where they differ from the chart's defaults | upgrades stay readable |
+| One namespace per app (`CreateNamespace=true`) | isolation, clean deletion |
+| Resource requests and memory limit | small node, one app must not take the others down |
+| Non-root, no privilege escalation, capabilities dropped, seccomp `RuntimeDefault` | [Pod Security Standard `restricted`](https://kubernetes.io/docs/concepts/security/pod-security-standards/) |
+| Liveness and readiness probes | app-template sets none by default |
+| Route as IngressRoute matching the first label | [ADR 0019](../docs/adr/0019-traefik-int-in-front-of-the-cluster.md) |
+
 ## Adding a service
 
-Services without an official chart use the generic [app-template](https://bjw-s-labs.github.io/helm-charts/docs/app-template/), so a service is two files. [`cyberchef`](cyberchef/values.yaml) is the template for a service without state, the rules are in [ADR 0020](../docs/adr/0020-helm-charts-upstream-or-app-template.md).
+A service without an official chart is two files with [app-template](https://bjw-s-labs.github.io/helm-charts/docs/app-template/) for now. [`cyberchef`](cyberchef/values.yaml) is the template for a service without state.
 
 | Step | What | Where |
 |---|---|---|

@@ -1,4 +1,4 @@
-# BentoPDF: PDF tools in the browser. No upstream chart, generic app-template (ADR 0020)
+# BentoPDF: PDF tools in the browser. No upstream chart, app-template as a first try (ADR 0020)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
