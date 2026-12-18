@@ -1,0 +1,28 @@
+# BentoPDF: PDF tools in the browser. No upstream chart, generic app-template (ADR 0020)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bentopdf
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.4.0
+      helm:
+        releaseName: bentopdf
+        valueFiles:
+          - $values/k8s/bentopdf/values.yaml
+    - repoURL: https://github.com/mg500/homelab.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bentopdf
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

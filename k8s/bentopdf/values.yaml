@@ -1,0 +1,56 @@
+# Values for app-template: https://bjw-s-labs.github.io/helm-charts/docs/app-template/
+# Static nginx without state, so no volumes
+controllers:
+  bentopdf:
+    containers:
+      app:
+        image:
+          repository: ghcr.io/alam00000/bentopdf-simple
+          tag: 2.8.12
+        probes:
+          liveness: &probe
+            enabled: true
+            type: HTTP
+            path: /
+          readiness: *probe
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+
+defaultPodOptions:
+  securityContext:
+    # nginx user of the image, numeric so that runAsNonRoot can check it
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+
+service:
+  app:
+    controller: bentopdf
+    ports:
+      http:
+        port: 8080
+
+# Route in the cluster's Traefik, the first label is enough (ADR 0019)
+rawResources:
+  route:
+    manifest:
+      apiVersion: traefik.io/v1alpha1
+      kind: IngressRoute
+      spec:
+        entryPoints: [web]
+        routes:
+          - match: HostRegexp(`^pdf\.`)
+            kind: Rule
+            services:
+              - name: bentopdf
+                port: 8080

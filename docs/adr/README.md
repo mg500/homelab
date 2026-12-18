@@ -39,3 +39,4 @@ All ADRs by number. Superseded ones stay in the list with a link to their succes
 | [0017](0017-mise-for-tool-versions.md) | mise for the versions of tofu, Ansible and pre-commit, no Dev Container | accepted (2026-12-17) |
 | [0018](0018-argocd-app-of-apps.md) | ArgoCD with an app of apps in k8s/, bootstrapped by Ansible | accepted (2026-12-17) |
 | [0019](0019-traefik-int-in-front-of-the-cluster.md) | traefik-int in front of the cluster, Traefik in k8s only for HTTP routing | accepted (2026-12-17) |
+| [0020](0020-helm-charts-upstream-or-app-template.md) | Helm charts: upstream chart or app-template, no own charts | accepted (2026-12-18) |
