@@ -30,7 +30,7 @@ All ADRs by number. Superseded ones stay in the list with a link to their succes
 | [0008](0008-tailscale-instead-of-wg-easy.md) | Tailscale instead of wg-easy for remote access | accepted (2026-12-03) |
 | [0009](0009-dockhand-for-deploys.md) | Dockhand for deploys | accepted (2026-12-04) |
 | [0010](0010-renovate-with-automerge.md) | Renovate with automerge for minor, patch and digests | accepted (2026-12-04), for Ansible and OpenTofu superseded by [0016](0016-automerge-for-ansible-and-opentofu.md) |
-| [0011](0011-application-dictates-database-version.md) | The application dictates the database version | accepted (2026-12-04) |
+| [0011](0011-application-dictates-database-version.md) | The application dictates the database version | accepted (2026-12-04), MongoDB part superseded by [0021](0021-unifi-on-docker-int.md) |
 | [0012](0012-igpu-on-docker-ext.md) | iGPU on docker-ext for Jellyfin and Immich, ML on the CPU | accepted (2026-12-08) |
 | [0013](0013-jellyfin-on-the-google-tv-stick.md) | Jellyfin on the Google TV stick: downmix audio in the app, prefer 1080p SDR | accepted (2026-12-08) |
 | [0014](0014-compose-stays-k3s-as-lab.md) | Compose stays, k3s only as a lab | accepted (2026-12-08), superseded by [0015](0015-hybrid-k3s-for-internal-services.md) |
@@ -39,3 +39,4 @@ All ADRs by number. Superseded ones stay in the list with a link to their succes
 | [0017](0017-mise-for-tool-versions.md) | mise for the versions of tofu, Ansible and pre-commit, no Dev Container | accepted (2026-12-17) |
 | [0018](0018-argocd-app-of-apps.md) | ArgoCD with an app of apps in k8s/, bootstrapped by Ansible | accepted (2026-12-17) |
 | [0019](0019-traefik-int-in-front-of-the-cluster.md) | traefik-int in front of the cluster, Traefik in k8s only for HTTP routing | accepted (2026-12-17) |
+| [0021](0021-unifi-on-docker-int.md) | UniFi controller on docker-int with a current MongoDB | accepted (2026-12-19) |

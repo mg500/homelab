@@ -189,10 +189,5 @@
       matchPackageNames: ["ghcr.io/requarks/wiki"],
       allowedVersions: "<3",
     },
-    {
-      description: "MongoDB stays on 4.4: 5.0 and later require AVX, the DS218+'s Celeron J3355 has none",
-      matchPackageNames: ["/(^|/)mongo$/"],
-      allowedVersions: "<5",
-    },
   ],
 }

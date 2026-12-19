@@ -147,9 +147,6 @@ configs:
           infisical:
             rule: Host(`infisical.${DOMAIN:?}`)
             service: infisical
-          unifi:
-            rule: Host(`unifi.${DOMAIN:?}`)
-            service: unifi
           uptime:
             rule: Host(`uptime.${DOMAIN:?}`)
             service: uptime
@@ -190,10 +187,6 @@ configs:
           infisical:
             loadBalancer:
               servers: [{url: "http://${NAS_IP:?}:10006"}]
-          unifi:
-            loadBalancer:
-              serversTransport: insecure
-              servers: [{url: "https://${NAS_IP:?}:10007"}]
           uptime:
             loadBalancer:
               servers: [{url: "http://${NAS_IP:?}:10002"}]

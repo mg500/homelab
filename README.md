@@ -25,7 +25,7 @@ A single Proxmox node runs all VMs, the NAS holds the data, the backups and the 
 | Proxmox node | Fujitsu Esprimo, i5-7500T (4 cores, HD 630 iGPU), 16 GB RAM | VMs `docker-ext`, `docker-int`, `k8s-int`, PBS |
 | NAS | Synology DS218+ | Shares (NFS), PBS datastore, Dockhand, Infisical, monitoring, secondary DNS |
 | Firewall | FortiGate | Routing and policies between the VLANs |
-| WLAN | UniFi access points | Controller as a stack on the NAS |
+| WLAN | UniFi access points | Controller as a stack on docker-int |
 
 ### Network
 

@@ -49,13 +49,13 @@ flowchart LR
 | `wikijs`, `docmost` | docker-int | | Wiki, notes |
 | `bichon` | docker-int | | Mail archive |
 | `cyberchef`, `bentopdf` | docker-int | | Tools |
+| `unifi` | docker-int | | Access point controller |
 | `code-server` | docker-int | | Editor in the browser |
 | `hawser`, `beszel-agent`, `dozzle-agent` | both VMs | | Agents for Dockhand, Beszel, Dozzle |
 | `dockhand` | NAS | | Deploy |
 | `infisical` | NAS | | Secrets |
 | `beszel`, `uptime-kuma`, `dozzle` | NAS | | Monitoring |
 | `adguardhome-nas` | NAS | | Secondary DNS |
-| `unifi` | NAS | | Access point controller |
 
 ## Conventions
 
@@ -76,20 +76,16 @@ Reachable directly on purpose: if Proxmox fails, the services on the NAS stay us
 |---|---|
 | 53 | `adguardhome-nas` |
 | 53/udp | `adguardhome-nas` |
-| 3478/udp | `unifi` |
 | 10000 | `dockhand` |
-| 10001/udp | `unifi` |
 | 10002 | `uptime-kuma` |
 | 10003 | `dozzle` |
 | 10004 | `beszel` |
 | 10005 | `adguardhome-nas` |
 | 10006 | `infisical` |
-| 10007 | `unifi` |
-| 10021 | `unifi` |
 <!-- END GENERATED: nas-ports -->
 
-Dockhand stays on 10000, Hawser connects to it. UniFi's web UI is https.
+Dockhand stays on 10000, Hawser connects to it.
 
 The NAS does not create folders for bind mounts itself: before the first start, `mkdir -p ${DATA_ROOT}/<stack>/…`.
 
-On the VMs only via Traefik, exceptions with a reason in the compose file (DNS, metrics, log ingestion).
+On the VMs only via Traefik, exceptions with a reason in the compose file (DNS, metrics, log ingestion, UniFi inform).

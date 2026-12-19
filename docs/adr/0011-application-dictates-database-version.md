@@ -1,6 +1,6 @@
 # 0011. The application dictates the database version
 
-Status: accepted (2026-12-04)
+Status: accepted (2026-12-04), MongoDB part superseded by [0021](0021-unifi-on-docker-int.md)
 
 ## Context
 

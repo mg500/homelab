@@ -1,10 +1,9 @@
-# NAS: access point controller.
+# docker-int: access point controller.
 name: unifi
 
 services:
   unifi-db:
-    # Stay on 4.4: MongoDB 5.0 and later require AVX, the DS218+'s Celeron J3355 has none.
-    image: docker.io/mongo:4.4@sha256:4be76f674fc4b27859816811b8baa3c51830eb1dbf4ca81a51e26b79edd662ef
+    image: docker.io/mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
     container_name: unifi-db
     environment:
       - MONGO_INITDB_ROOT_USERNAME=root
@@ -14,23 +13,25 @@ services:
       - MONGO_DBNAME=unifi
       - MONGO_AUTHSOURCE=admin
     volumes:
-      - ${DATA_ROOT:?}/unifi-network/db:/data/db
+      - ${DATA_ROOT:?}/unifi/db:/data/db
+    configs:
       # Only runs when an empty DB is initialized
-      - ${DATA_ROOT:?}/unifi-network/init-mongo.sh:/docker-entrypoint-initdb.d/init-mongo.sh:ro
+      - source: init-mongo
+        target: /docker-entrypoint-initdb.d/init-mongo.sh
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "mongo", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 30s
 
-  unifi-network-application-2:
+  unifi:
     image: lscr.io/linuxserver/unifi-network-application:10.6.109
-    container_name: unifi-controller-2
+    container_name: unifi
     environment:
-      - PUID=1026
-      - PGID=100
+      - PUID=1000
+      - PGID=1000
       - TZ=Europe/Berlin
       - MONGO_USER=unifi
       - MONGO_PASS=${MONGO_PASS:?}
@@ -41,12 +42,11 @@ services:
       - MEM_LIMIT=1024
       - MEM_STARTUP=1024
     volumes:
-      - ${DATA_ROOT:?}/unifi-network/config:/config
+      - ${DATA_ROOT:?}/unifi/config:/config
     ports:
-      - 10007:8443          # web UI
+      # The access points talk to the controller directly, not via Traefik
+      - 8080:8080           # device inform
       - 3478:3478/udp       # STUN
-      - 10021:8080          # Device Inform
-      - 10001:10001/udp     # AP discovery
     restart: unless-stopped
     depends_on:
       unifi-db:
@@ -57,3 +57,38 @@ services:
       timeout: 5s
       retries: 3
       start_period: 180s
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.unifi.rule: Host(`unifi.${DOMAIN:?}`)
+      traefik.http.services.unifi.loadbalancer.server.port: "8443"
+      traefik.http.services.unifi.loadbalancer.server.scheme: https
+      # Self-signed certificate of the controller
+      traefik.http.services.unifi.loadbalancer.serverstransport: insecure@file
+
+networks:
+  proxy:
+    external: true
+
+# Script from the linuxserver image docs, creates the user for the controller
+configs:
+  init-mongo:
+    content: |
+      #!/bin/bash
+      mongosh <<EOF
+      use $${MONGO_AUTHSOURCE}
+      db.auth("$${MONGO_INITDB_ROOT_USERNAME}", "$${MONGO_INITDB_ROOT_PASSWORD}")
+      db.createUser({
+        user: "$${MONGO_USER}",
+        pwd: "$${MONGO_PASS}",
+        roles: [
+          "clusterMonitor",
+          { db: "$${MONGO_DBNAME}", role: "dbOwner" },
+          { db: "$${MONGO_DBNAME}_stat", role: "dbOwner" },
+          { db: "$${MONGO_DBNAME}_audit", role: "dbOwner" },
+          { db: "$${MONGO_DBNAME}_restore", role: "dbOwner" }
+        ]
+      })
+      EOF
