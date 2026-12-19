@@ -1,0 +1,21 @@
+# BentoPDF: PDF tools in the browser. No upstream chart, plain manifests with Kustomize as a second try next to app-template (cyberchef)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bentopdf
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mg500/homelab.git
+    targetRevision: main
+    path: k8s/bentopdf
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bentopdf
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

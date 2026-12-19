@@ -1,0 +1,13 @@
+# Route in the cluster's Traefik, the first label is enough (ADR 0019)
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: bentopdf
+spec:
+  entryPoints: [web]
+  routes:
+    - match: HostRegexp(`^pdf\.`)
+      kind: Rule
+      services:
+        - name: bentopdf
+          port: 8080
