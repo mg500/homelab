@@ -4,7 +4,7 @@ name: adguardhome
 services:
   adguardhome:
     container_name: adguardhome
-    image: adguard/adguardhome:v1.0.1
+    image: adguard/adguardhome:v1.0.2
     ports:
       # DNS for the whole network
       - "53:53/tcp"
