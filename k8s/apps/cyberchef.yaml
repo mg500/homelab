@@ -1,0 +1,28 @@
+# CyberChef: tool for encoding and converting data. No upstream chart, app-template as a first try
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cyberchef
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.4.0
+      helm:
+        releaseName: cyberchef
+        valueFiles:
+          - $values/k8s/cyberchef/values.yaml
+    - repoURL: https://github.com/mg500/homelab.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cyberchef
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
