@@ -92,7 +92,9 @@ repos:
         pass_filenames: false
       - id: tofu-validate
         name: OpenTofu validate
-        entry: bash -c 'cd tofu && tofu init -backend=false -input=false >/dev/null && tofu validate'
+        # Lock file read-only: checks the provider against the lock instead of adding hashes.
+        # Renovate's lock files miss single zh: hashes, init would rewrite them and fail the hook
+        entry: bash -c 'cd tofu && tofu init -backend=false -input=false -lockfile=readonly >/dev/null && tofu validate'
         language: system
         files: ^tofu/
         pass_filenames: false
