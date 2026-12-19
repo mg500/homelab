@@ -3,7 +3,7 @@ name: prometheus
 
 services:
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     container_name: prometheus
     restart: unless-stopped
     command:
@@ -71,7 +71,7 @@ services:
       start_period: 10s
 
   alloy:
-    image: grafana/alloy:v1.22.1
+    image: grafana/alloy:v1.23.0
     container_name: alloy
     depends_on:
       socket-proxy:
