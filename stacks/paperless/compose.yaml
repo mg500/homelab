@@ -4,7 +4,7 @@ name: paperless
 services:
   paperless:
     # Healthcheck from the image (curl on port 8000)
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2
     container_name: paperless
     depends_on:
       db:
