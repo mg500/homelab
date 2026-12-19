@@ -126,6 +126,7 @@ Once: install [mise](https://mise.jdx.dev/getting-started.html) and activate it 
 | What | Tool |
 |---|---|
 | Compose stacks | [`validate-compose.sh`](scripts/validate-compose.sh): `docker compose config`, fixed tags, healthchecks, network `proxy`, public routers only per allowlist |
+| Kubernetes | [`validate-k8s.sh`](scripts/validate-k8s.sh): renders every Application in [`k8s/apps`](k8s/apps) (Helm, Kustomize, manifests) and validates it with kubeconform, CRDs via the [CRDs catalog](https://github.com/datreeio/CRDs-catalog) |
 | Stack overview | [`check-stacks-readme.sh`](scripts/check-stacks-readme.sh): table in [stacks/README.md](stacks/README.md) complete, host and "public" as in the stacks |
 | Generated tables | [`gen-docs.sh`](scripts/gen-docs.sh): databases and NAS ports in the docs, from the compose files |
 | Links in the docs | lychee, only files and anchors in the repo |
