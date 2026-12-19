@@ -52,7 +52,7 @@ Most updates merge without review. Exceptions are central or 0.x services, datab
 | Services on the VMs and the NAS, GitHub Actions | minor, patch, digest | VMs: daily backup. NAS: deliberately too, although it is not in the daily backup |
 | `traefik`, `traefik-int`, `authentik` | patch, digest | all services or logins depend on them |
 | 0.x versions, e.g. `infisical`, `adguardhome` (not `beszel` and `docmost`) | patch, digest | any minor can break things there |
-| Helm charts in [`k8s/apps/`](../k8s/apps) and images in their values | minor, patch | ArgoCD syncs after the merge, the cluster may be down for a day ([ADR 0015](adr/0015-hybrid-k3s-for-internal-services.md)) |
+| Helm charts in [`k8s/apps/`](../k8s/apps), images in their values or `kustomization.yaml` | minor, patch | ArgoCD syncs after the merge, the cluster may be down for a day ([ADR 0015](adr/0015-hybrid-k3s-for-internal-services.md)) |
 | Ansible collections, OpenTofu providers ([ADR 0016](adr/0016-automerge-for-ansible-and-opentofu.md)) | minor, patch | a merge rolls out nothing, the check happens on the next run. Read the plan before `tofu apply` |
 | Databases | patch, digest | Renovate does not offer minors and majors, see [databases](#databases) |
 | Majors, CrowdSec plugin, `hawser`, k3s | no | majors often need a migration, a broken plugin takes down everything public, `hawser` and k3s are not rolled out via Dockhand |
