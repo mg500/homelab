@@ -29,7 +29,7 @@ services:
       start_period: 10s
 
   traefik:
-    image: traefik:v3.8.1
+    image: traefik:v3.8.2
     container_name: traefik
     depends_on:
       socket-proxy:
