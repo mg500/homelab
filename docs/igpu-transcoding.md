@@ -18,8 +18,8 @@ The iGPU passes from the node through the VM into the containers, each layer nee
 |---|---|
 | Proxmox | VM 100: `hostpci0` removed, `onboot=0`, so it does not grab the GPU again after the node reboots. Its disks are unchanged. |
 | OpenTofu (`terraform.tfvars`, private) | `docker-ext`: `pci_mapping = "igpu"`. The VM's RAM stays reserved in full, passthrough rules out ballooning. |
-| Ansible | Role `quicksync` (VA-API drivers from non-free), `quicksync_enabled` in `host_vars/docker-ext.yml`. |
-| Stack `jellyfin` | `devices: /dev/dri:/dev/dri`. The linuxserver image adds the user to the `render` group itself. |
+| Ansible | Role `quicksync` (VA-API drivers from non-free, Docker waits for `renderD128` at boot), `quicksync_enabled` in `host_vars/docker-ext.yml`. |
+| Stack `jellyfin` | `devices: /dev/dri:/dev/dri`. The linuxserver image adds the user to the `render` group itself. The healthcheck fails without `renderD128`. |
 | Stack `jellyfin` | `DOCKER_MODS=linuxserver/mods:jellyfin-opencl-intel`, see below. |
 | Stack `immich` | `immich-server` with `devices: /dev/dri:/dev/dri`. The services `quicksync` and `vaapi` in Immich's `hwaccel.transcoding.yml` contain nothing else, hence no `extends`. |
 
@@ -30,6 +30,14 @@ The iGPU passes from the node through the VM into the containers, each layer nee
 The linuxserver image ships no Intel OpenCL runtime. Without it, tone mapping aborts (`Failed to get number of OpenCL platforms: -1001`). The mod `jellyfin-opencl-intel` installs the current runtime and always also `intel-opencl-icd-legacy1` 24.35.30872.22. According to Intel (release page 24.35.30872.22), Kaby Lake is only supported via this legacy1 package ("Legacy", OpenCL 3.0).
 
 Check: `docker exec jellyfin clinfo -l` shows `Intel(R) HD Graphics 630` (last checked 2026-12-08).
+
+### Render node missing in the container
+
+Docker reads `/dev/dri` when a container starts. If `renderD128` is missing then, ffmpeg aborts with `Device creation failed` on `-init_hw_device vaapi`, and clients stall or report a source error (seen 2026-12-18 after a reboot).
+
+- Prevention: the role `quicksync` delays `docker.service` until `renderD128` exists (at most 30 s).
+- Detection: the Jellyfin healthcheck turns unhealthy.
+- Fix: `docker restart jellyfin`, `docker exec jellyfin ls /dev/dri` then lists `renderD128`.
 
 ## Settings in Jellyfin
 
