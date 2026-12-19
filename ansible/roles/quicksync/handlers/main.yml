@@ -1,0 +1,4 @@
+# Only reload: the drop-in matters at boot, a Docker restart would stop all containers
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

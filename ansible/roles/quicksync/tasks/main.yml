@@ -13,3 +13,23 @@
       - vainfo
     state: present
     update_cache: true
+
+# Docker reads /dev/dri when a container starts. After a reboot Jellyfin once started without
+# renderD128 and every transcode failed. Docker therefore waits for the render node, at most 30 s.
+- name: Folder for docker.service drop-ins
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    mode: "0755"
+
+- name: Docker waits for the iGPU at boot
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/wait-for-igpu.conf
+    content: |
+      [Unit]
+      After=systemd-udevd.service
+
+      [Service]
+      ExecStartPre=/bin/sh -c 'for i in $(seq 30); do [ -e /dev/dri/renderD128 ] && exit 0; sleep 1; done'
+    mode: "0644"
+  notify: Reload systemd
