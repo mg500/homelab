@@ -76,12 +76,13 @@ For databases, Renovate only offers patches and digests. Moving to a new version
 | Database | Stacks |
 |---|---|
 | MongoDB 4.4 | `unifi` |
-| Postgres 14 (Immich's image) | `immich`, `immich-dev` |
+| Postgres 14 (Immich's image) | `immich-dev` |
 | Postgres 15 | `wikijs` |
 | Postgres 16 | `authentik`, `docmost`, `infisical`, `n8n` |
 | Postgres 17 | `forgejo` |
 | Postgres 17 (PostGIS) | `dawarich` |
 | Postgres 18 | `paperless` |
+| Postgres 19 (Immich's image) | `immich` |
 | Redis 7.2 | `docmost`, `infisical` |
 | Redis 7.4 | `dawarich` |
 | Valkey 9 | `immich`, `immich-dev`, `paperless` |
