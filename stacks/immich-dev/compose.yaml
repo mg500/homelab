@@ -4,7 +4,7 @@ name: immich-dev
 services:
   immich-server:
     container_name: immich_server_dev
-    image: ghcr.io/immich-app/immich-server:v3.4.2
+    image: ghcr.io/immich-app/immich-server:v4.0.0
     volumes:
       - ${UPLOAD_LOCATION:?}:/usr/src/app/upload
       - /etc/localtime:/etc/localtime:ro
@@ -32,7 +32,7 @@ services:
 
   immich-machine-learning:
     container_name: immich_machine_learning_dev
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0
     volumes:
       - model-cache:/cache
     restart: unless-stopped
