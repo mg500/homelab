@@ -68,6 +68,13 @@ repos:
         language: script
         files: ^(stacks/|docs/updates-and-deploy\.md$|scripts/gen-docs\.sh$)
         pass_filenames: false
+      # helm, kustomize, yq and kubeconform come from mise.toml
+      - id: validate-k8s
+        name: Render and validate k8s apps
+        entry: scripts/validate-k8s.sh
+        language: system
+        files: ^(k8s/|scripts/validate-k8s\.sh$)
+        pass_filenames: false
       - id: ansible-lint
         name: Lint Ansible
         # Install collections explicitly, ansible-lint does not find ansible/requirements.yml
