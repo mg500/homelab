@@ -15,18 +15,18 @@ flowchart TB
     ci -- "no" --> pr["PR by hand<br/>review, backup first"]
     ci -- "yes" --> rule{"Automatic<br/>allowed?"}
     rule -- "no: majors,<br/>exceptions" --> pr
-    rule -- "yes: minor, patch, digest" --> window["Automerge 04:00 to 09:00"]
-    backup[("PBS backup of the VMs<br/>daily 03:00")] -. "before" .-> window
-    window --> main["main"]
+    rule -- "yes: minor, patch, digest" --> automerge["Automerge"]
+    automerge --> main["main"]
     pr --> main
     main -- "Git sync, hourly 04:00 to 23:00" --> dockhand["Dockhand deploys the stack"]
+    backup[("PBS backup of the VMs<br/>daily 03:00")] -. "before" .-> dockhand
     infisical["Infisical"] -. "secrets" .-> dockhand
     dockhand --> kuma{"Uptime Kuma:<br/>service reachable?"}
     kuma -- "yes" --> done["done"]
     kuma -. "no, planned" .-> ntfy["Alert via ntfy"]
     ntfy --> back["git revert<br/>after a migration: restore from PBS"]
 
-    style window stroke:#2f9e44,stroke-width:2px
+    style automerge stroke:#2f9e44,stroke-width:2px
     style pr stroke:#e8590c,stroke-width:2px
     style kuma stroke-dasharray:5 5
     style ntfy stroke-dasharray:5 5
@@ -57,8 +57,8 @@ Most updates merge without review. Exceptions are central or 0.x services, datab
 | Databases | patch, digest | Renovate does not offer minors and majors, see [databases](#databases) |
 | Majors, CrowdSec plugin, `hawser`, k3s | no | majors often need a migration, a broken plugin takes down everything public, `hawser` and k3s are not rolled out via Dockhand |
 
-- Merges happen between 04:00 and 09:00, after the VM backup at 03:00. Renovate merges its branch straight into `main`, a PR only appears when CI is red (`automergeType: "branch"`).
-- No limits on branches and PRs: only waiting time, schedule, CI and the exceptions control what arrives.
+- Merges happen as soon as CI and the waiting time allow. Deploys still wait for the Dockhand sync, which pauses during the VM backup at 03:00. Renovate merges its branch straight into `main`, a PR only appears when CI is red (`automergeType: "branch"`).
+- No limits on branches and PRs: only waiting time, CI and the exceptions control what arrives.
 - New versions wait three days (`minimumReleaseAge`), ten for `adguardhome`: they run on `adguardhome-nas` first, so a bug never hits both DNS servers. If the registry provides no date, there is no waiting time.
 - `dockhand` does not deploy itself: restart it on the NAS by hand after the merge.
 - A `git revert` does not undo a database migration, only the backup helps then.
