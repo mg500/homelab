@@ -14,9 +14,7 @@
   minimumReleaseAge: "3 days",
   // Many registries (e.g. ghcr.io) provide no date. With the default "timestamp-required" these updates would get stuck
   minimumReleaseAgeBehaviour: "timestamp-optional",
-  // After the VM backup (PBS, 03:00): a restore loses a few hours at most
-  automergeSchedule: ["* 4-8 * * *"],
-  // No rate limits: release age, schedule, CI and the exceptions below control what arrives
+  // No rate limits: release age, CI and the exceptions below control what arrives
   prHourlyLimit: 0,
   prConcurrentLimit: 0,
   branchConcurrentLimit: 0,
