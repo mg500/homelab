@@ -3,7 +3,7 @@ name: alloy
 
 services:
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: alloy-socket-proxy
     environment:
       # Read-only: containers and networks for discovery, plus the logs
@@ -30,7 +30,7 @@ services:
       start_period: 10s
 
   alloy:
-    image: grafana/alloy:v1.22.1
+    image: grafana/alloy:v1.23.0
     container_name: alloy
     depends_on:
       socket-proxy:
