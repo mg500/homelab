@@ -8,14 +8,20 @@ cd "$(dirname "$0")/.."
 # Schemas of the Kubernetes version that runs on the node, not of the latest one
 k8s_version=$(sed -n 's/^k3s_version: v\([0-9.]*\)+.*/\1/p' ansible/group_vars/k8s/main.yml)
 
+# Downloaded schemas are kept, CI restores the folder: fewer requests that GitHub can reject
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/kubeconform
+mkdir -p "$cache"
+
+catalog='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
 kubeconform() {
   # The schema catalog has no CustomResourceDefinition, the CRDs come unchanged from the charts
-  command kubeconform -strict -summary -kubernetes-version "$k8s_version" \
-    -skip CustomResourceDefinition -schema-location default \
-    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$@"
+  command kubeconform -strict -summary -kubernetes-version "$k8s_version" -cache "$cache" \
+    -skip CustomResourceDefinition -schema-location default -schema-location "$catalog" "$@"
 }
 
-kubeconform k8s/root.yaml k8s/apps/*.yaml
+# Only Applications, straight from the catalog: the default location answers 404, which is never cached
+command kubeconform -strict -summary -cache "$cache" -schema-location "$catalog" k8s/root.yaml k8s/apps/*.yaml
 
 for app in k8s/apps/*.yaml; do
   echo "$app"
