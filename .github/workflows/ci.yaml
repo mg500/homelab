@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
+# PRs: a new push cancels the old run. main: one group per commit, every merge gets its own run
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,6 +28,11 @@ jobs:
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      # Schemas for validate-k8s. Fresh download when k8s files or the k3s version change
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/kubeconform
+          key: kubeconform-${{ hashFiles('k8s/**', 'ansible/group_vars/k8s/main.yml') }}
       # Same hooks as locally, gitleaks in its own job
       - run: pre-commit run --all-files --show-diff-on-failure
         env:
