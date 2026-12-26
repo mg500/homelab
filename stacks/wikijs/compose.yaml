@@ -22,7 +22,7 @@ services:
       start_period: 30s
 
   wiki:
-    image: ghcr.io/requarks/wiki:2.5.317
+    image: ghcr.io/requarks/wiki:2.5.318
     container_name: wiki-wikijs
     depends_on:
       db:
