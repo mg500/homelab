@@ -42,7 +42,7 @@ services:
       start_period: 30s
       timeout: 10s
   dawarich_app:
-    image: freikin/dawarich:1.25.0
+    image: freikin/dawarich:1.26.1
     container_name: dawarich_app
     volumes:
       - ${DATA_ROOT:?}/dawarich/public:/var/app/public
