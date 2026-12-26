@@ -44,7 +44,7 @@ services:
 
       # Bouncer for CrowdSec (stack crowdsec), Traefik loads it from plugins.traefik.io at startup
       - --experimental.plugins.crowdsec-bouncer.modulename=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
-      - --experimental.plugins.crowdsec-bouncer.version=v1.8.4
+      - --experimental.plugins.crowdsec-bouncer.version=v1.8.5
 
       - --providers.docker.endpoint=tcp://socket-proxy:2375
       - --providers.docker.exposedByDefault=false
