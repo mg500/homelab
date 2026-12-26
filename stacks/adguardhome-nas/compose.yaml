@@ -4,7 +4,7 @@ name: adguardhome-nas
 services:
   adguardhome:
     container_name: adguardhome-nas
-    image: adguard/adguardhome:v1.0.2
+    image: adguard/adguardhome:v1.0.3
     ports:
       - "53:53/tcp"
       - "53:53/udp"
