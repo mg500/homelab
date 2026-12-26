@@ -51,8 +51,6 @@
       matchFileNames: ["stacks/**", "k8s/**", ".github/**"],
       matchUpdateTypes: ["minor", "patch", "digest", "pin", "pinDigest"],
       automerge: true,
-      // Without a PR: Renovate merges the branch straight into main, a PR only appears when CI is red
-      automergeType: "branch",
     },
     {
       description: "Ansible collections and OpenTofu providers: minor and patch automatically. A merge changes nothing until the next playbook run or tofu apply (ADR 0016)",
@@ -60,7 +58,6 @@
       matchManagers: ["ansible-galaxy", "terraform"],
       matchUpdateTypes: ["minor", "patch"],
       automerge: true,
-      automergeType: "branch",
     },
     {
       description: "One branch per stack: nothing is grouped across stacks",
@@ -100,7 +97,6 @@
       groupName: "Linter",
       matchUpdateTypes: ["minor", "patch"],
       automerge: true,
-      automergeType: "branch",
     },
     {
       description: "gitleaks in CI together with the hook, so the same version checks locally",

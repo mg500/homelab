@@ -2,8 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    # renovate/**: branches without a PR (automergeType "branch") need CI too
-    branches: [main, "renovate/**"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

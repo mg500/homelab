@@ -57,7 +57,7 @@ Most updates merge without review. Exceptions are central or 0.x services, datab
 | Databases | patch, digest | Renovate does not offer minors and majors, see [databases](#databases) |
 | Majors, CrowdSec plugin, `hawser`, k3s | no | majors often need a migration, a broken plugin takes down everything public, `hawser` and k3s are not rolled out via Dockhand |
 
-- Merges happen as soon as CI and the waiting time allow. Deploys still wait for the Dockhand sync, which pauses during the VM backup at 03:00. Renovate merges its branch straight into `main`, a PR only appears when CI is red (`automergeType: "branch"`).
+- Merges happen as soon as CI and the waiting time allow. Deploys still wait for the Dockhand sync, which pauses during the VM backup at 03:00. Renovate opens a PR and GitHub merges it once the required checks are green (`platformAutomerge`), without waiting for the next Renovate run. Needs "Allow auto-merge" in the repo settings.
 - No limits on branches and PRs: only waiting time, CI and the exceptions control what arrives.
 - New versions wait three days (`minimumReleaseAge`), ten for `adguardhome`: they run on `adguardhome-nas` first, so a bug never hits both DNS servers. If the registry provides no date, there is no waiting time.
 - `dockhand` does not deploy itself: restart it on the NAS by hand after the merge.
