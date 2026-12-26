@@ -3,7 +3,7 @@ name: dozzle-agent
 
 services:
   dozzle-agent:
-    image: amir20/dozzle:v11.6.2
+    image: amir20/dozzle:v11.6.5
     container_name: dozzle-agent
     command: agent
     restart: unless-stopped
