@@ -4,7 +4,7 @@ name: dockhand
 services:
   dockhand:
     # "-baseline": build for CPUs without AVX2 like the DS218+'s Celeron J3355
-    image: fnsys/dockhand:v1.0.61-baseline
+    image: fnsys/dockhand:v1.0.62-baseline
     container_name: dockhand
     restart: unless-stopped
     ports:
