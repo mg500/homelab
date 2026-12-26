@@ -4,7 +4,7 @@ name: traefik-int
 
 services:
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: traefik-socket-proxy
     environment:
       # Traefik only needs read access to containers and events
