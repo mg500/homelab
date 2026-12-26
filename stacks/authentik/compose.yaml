@@ -3,7 +3,7 @@ name: authentik
 
 services:
   server:
-    image: ghcr.io/goauthentik/server:2026.11.0
+    image: ghcr.io/goauthentik/server:2026.11.1
     # Fixed name, Traefik reaches the ForwardAuth endpoint by it on the network proxy
     container_name: authentik-server
     command: server
@@ -50,7 +50,7 @@ services:
       traefik.http.services.auth.loadbalancer.server.port: "9000"
 
   worker:
-    image: ghcr.io/goauthentik/server:2026.11.0
+    image: ghcr.io/goauthentik/server:2026.11.1
     command: worker
     depends_on:
       db:
