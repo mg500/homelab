@@ -22,7 +22,7 @@ services:
 
   sync:
     container_name: adguardhome-sync
-    image: ghcr.io/bakito/adguardhome-sync:v0.10.3
+    image: ghcr.io/bakito/adguardhome-sync:v0.10.4
     depends_on:
       adguardhome:
         condition: service_healthy
