@@ -4,7 +4,7 @@ name: crowdsec
 
 services:
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
     container_name: crowdsec-socket-proxy
     environment:
       # CrowdSec only reads the logs of the container traefik: INFO is needed at startup,
