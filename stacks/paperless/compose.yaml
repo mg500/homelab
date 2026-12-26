@@ -4,7 +4,7 @@ name: paperless
 services:
   paperless:
     # Healthcheck from the image (curl on port 8000)
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
     container_name: paperless
     depends_on:
       db:
@@ -45,7 +45,7 @@ services:
       traefik.http.services.paperless.loadbalancer.server.port: "8000"
 
   db:
-    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     container_name: paperless-db
     environment:
       POSTGRES_DB: paperless
@@ -63,7 +63,7 @@ services:
       start_period: 30s
 
   broker:
-    image: valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    image: valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     container_name: paperless-broker
     restart: unless-stopped
     volumes:
