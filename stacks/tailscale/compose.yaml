@@ -3,7 +3,7 @@ name: tailscale
 
 services:
   tailscale:
-    image: tailscale/tailscale:v1.106.4
+    image: tailscale/tailscale:v1.106.6
     container_name: tailscale
     restart: unless-stopped
     # Kernel mode on the host network, otherwise no subnet routing. Docker enables IP forwarding
