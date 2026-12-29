@@ -44,7 +44,7 @@ services:
       start_period: 60s
 
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:3.4.10-r0-ls110
+    image: lscr.io/linuxserver/socket-proxy:3.4.11-r0-ls111
     container_name: alloy-socket-proxy
     environment:
       # Read-only: containers and networks for discovery, plus the logs
