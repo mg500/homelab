@@ -60,6 +60,12 @@
       automerge: true,
     },
     {
+      description: "Ansible collections from GitHub: Renovate picks github-tags, which cannot resolve the full URL. git-tags can",
+      matchManagers: ["ansible-galaxy"],
+      matchDatasources: ["github-tags"],
+      overrideDatasource: "git-tags",
+    },
+    {
       description: "One branch per stack: nothing is grouped across stacks",
       matchFileNames: ["stacks/**"],
       additionalBranchPrefix: "{{parentDir}}-",
