@@ -1,5 +1,5 @@
 # k3s version, updates via Renovate. Raise Kubernetes one minor version per step only (1.37 → 1.38)
-k3s_version: v1.37.3+k3s1
+k3s_version: v1.37.4+k3s1
 
 # User that gets a kubeconfig on the node (from Cloud-Init, vm_user in Tofu)
 k3s_user: "{{ ansible_user }}"
