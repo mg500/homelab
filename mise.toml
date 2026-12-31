@@ -1,7 +1,7 @@
 # Tools for checks, OpenTofu and Ansible, same versions locally and in CI (ADR 0017).
 # Renovate maintains them. Bitwarden CLI and Docker come from the Mac (brew, Docker Desktop).
 [tools]
-"aqua:opentofu/opentofu" = "1.13.13"
+"aqua:opentofu/opentofu" = "1.13.14"
 "aqua:pre-commit/pre-commit" = "4.7.0"
 # Installs ansible-core including Python
 "aqua:astral-sh/uv" = "0.14.0"
